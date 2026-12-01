@@ -86,6 +86,9 @@ class MainActivity : Activity() {
         if (RecorderState.phase == Phase.IDLE) loadVideos()
     }
 
+    private val updateListener: () -> Unit = { renderUpdate() }
+    private var promptedVersion: String? = null
+
     private val ticker = object : Runnable {
         override fun run() {
             if (RecorderState.isCapturing) {
@@ -123,14 +126,18 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         RecorderState.addListener(stateListener)
+        Updater.addListener(updateListener)
         renderRecordState()
         renderSettings()
         loadVideos()
+        renderUpdate()
+        Updater.autoCheck(this)
     }
 
     override fun onPause() {
         super.onPause()
         RecorderState.removeListener(stateListener)
+        Updater.removeListener(updateListener)
         main.removeCallbacks(ticker)
     }
 
@@ -596,6 +603,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.row_notification).setOnClickListener(notificationAction)
         findViewById<View>(R.id.button_notification).setOnClickListener(notificationAction)
 
+        findViewById<View>(R.id.row_help).setOnClickListener {
+            startActivity(Intent(this, HelpActivity::class.java))
+        }
+
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         findViewById<TextView>(R.id.version).text = getString(R.string.version_format, version)
     }
@@ -642,6 +653,33 @@ class MainActivity : Activity() {
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             runCatching { startActivity(intent) }
         }
+    }
+
+    // endregion
+
+    // region update
+
+    /** 업데이트 표시점과 도움말 항목을 갱신하고, 받아 둔 새 버전이 있으면 설치를 묻는다. */
+    private fun renderUpdate() {
+        val has = Updater.hasUpdate
+        navItems[TAB_SETTINGS].findViewById<View>(R.id.nav_badge).visibility = if (has) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.help_badge).visibility = if (has) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.caption_help).text =
+            getString(R.string.help_row_caption, Updater.currentVersion(this))
+
+        val ready = Updater.state as? Updater.State.Ready ?: return
+        if (promptedVersion == ready.release.version || RecorderState.isActive || isFinishing) return
+        promptedVersion = ready.release.version
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_dialog_title, ready.release.version))
+            .setMessage(
+                if (ready.release.notes.isBlank()) getString(R.string.update_dialog_message)
+                else getString(R.string.update_dialog_message) + "\n\n" + ready.release.notes.take(600)
+            )
+            .setNegativeButton(R.string.update_later, null)
+            .setPositiveButton(R.string.update_action_install) { _, _ -> HelpActivity.startInstall(this) }
+            .show()
+            .tintButtons()
     }
 
     // endregion

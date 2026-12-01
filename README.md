@@ -11,6 +11,7 @@
 - 내 영상: 썸네일 목록, 재생, 공유, 삭제
 - 영상 자르기: 필름스트립에서 구간 선택, 사본 저장 또는 원본 덮어쓰기 (재인코딩 없음)
 - 다른 영상 불러와서 자르기
+- 도움말: 사용 방법, 문제 해결, 현재 버전 표시, 자동 업데이트(GitHub Releases)
 
 영상은 `Movies/BaroRec`, 캡처는 `Pictures/BaroRec`에 저장됩니다.
 
@@ -19,3 +20,14 @@
 - `./gradlew assembleDebug`
 - minSdk 29 (Android 10), targetSdk 35
 - AndroidX 등 외부 라이브러리 없이 Android 프레임워크와 Kotlin 표준 라이브러리만 사용
+
+## 자동 업데이트 배포 방법
+앱은 시작할 때(최대 6시간에 한 번) `https://api.github.com/repos/hanul2752/BaroRec/releases/latest`를 확인합니다.
+새 버전이 있으면 APK를 미리 받아 두고 설치를 묻습니다. 설치 확인은 Android 정책상 사용자가 한 번 눌러야 합니다.
+
+1. `app/build.gradle.kts`의 `versionCode`(정수, 반드시 증가)와 `versionName`을 올립니다.
+2. **이전 버전과 같은 서명 키**로 APK를 빌드합니다. 키가 다르면 설치가 실패합니다.
+3. GitHub에서 태그 `v<versionName>`(예: `v1.2.0`)으로 Release를 만들고 APK 파일을 첨부합니다.
+   릴리스 본문은 앱에 "변경 사항"으로 표시됩니다.
+4. 저장소가 **공개** 상태여야 앱이 릴리스를 읽을 수 있습니다.
+   비공개로 유지하려면 APK 배포용 공개 저장소를 따로 만들고 `Updater.REPOSITORY`를 바꾸세요.

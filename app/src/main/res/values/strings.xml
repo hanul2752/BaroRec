@@ -127,4 +127,53 @@
     <string name="trim_failed">저장하지 못했습니다. 선택 범위, 저장 공간 또는 파일 권한을 확인하세요.</string>
     <string name="trim_preview_error">영상 미리보기를 열 수 없습니다.</string>
     <string name="trim_too_short">1초 이상 선택해 주세요.</string>
+
+    <!-- Help / Update -->
+    <string name="help_title">도움말</string>
+    <string name="help_row_caption">사용 방법 · 버전 %1$s</string>
+    <string name="help_version">버전 %1$s</string>
+    <string name="help_auto_update">자동 업데이트</string>
+    <string name="help_auto_update_caption">앱을 열 때 새 버전을 확인하고 미리 받아 둡니다.</string>
+    <string name="help_usage">사용 방법</string>
+    <string name="help_troubleshoot">문제 해결</string>
+    <string name="help_record_title">녹화 시작과 종료</string>
+    <string name="help_record_body">녹화 탭의 큰 버튼을 누르고 화면 공유를 승인하면 녹화가 시작됩니다. 다시 누르면 종료하고 갤러리에 저장합니다.</string>
+    <string name="help_overlay_title">플로팅 메뉴</string>
+    <string name="help_overlay_body">권한을 허용하면 다른 앱 위에 메뉴가 떠서 일시정지, 캡처, 종료를 할 수 있습니다. 끌어서 옮기고, ─ 버튼으로 작게 접을 수 있습니다.</string>
+    <string name="help_capture_title">화면 캡처</string>
+    <string name="help_capture_body">녹화 중 카메라 버튼을 누르면 현재 화면을 PNG로 저장합니다. 캡처하는 순간에는 플로팅 메뉴가 잠시 숨겨집니다.</string>
+    <string name="help_trim_title">영상 자르기</string>
+    <string name="help_trim_body">내 영상에서 영상을 고르고 \'영상 앞뒤 자르기\'를 누르세요. 다른 앱의 영상은 \'불러오기\'로 가져와 사본으로 저장할 수 있습니다.</string>
+    <string name="help_storage_title">저장 위치</string>
+    <string name="help_storage_body">영상은 Movies/BaroRec, 캡처는 Pictures/BaroRec 폴더에 저장되어 갤러리에서도 볼 수 있습니다.</string>
+    <string name="help_black_title">화면이 검게 녹화돼요</string>
+    <string name="help_black_body">은행, 결제, DRM 영상 등 보호된 화면은 Android 정책상 검게 녹화됩니다.</string>
+    <string name="help_autostop_title">녹화가 저절로 끝났어요</string>
+    <string name="help_autostop_body">저장 공간 부족(250MB 미만), 파일 크기 한도, 화면 방향 변경, 화면 공유 종료 시 영상을 안전하게 저장하고 녹화를 끝냅니다.</string>
+    <string name="help_sound_title">소리가 녹음되지 않아요</string>
+    <string name="help_sound_body">현재는 마이크 소리만 녹음됩니다. 설정에서 마이크 녹음을 켜고 마이크 권한을 허용했는지 확인하세요.</string>
+    <string name="help_footer">업데이트는 GitHub(%1$s) 릴리스에서 받습니다.</string>
+
+    <string name="update_checking">새 버전 확인 중…</string>
+    <string name="update_latest">최신 버전입니다</string>
+    <string name="update_unknown">업데이트를 확인하지 않았습니다</string>
+    <string name="update_available">새 버전 %1$s 있음</string>
+    <string name="update_downloading">새 버전 %1$s 받는 중 · %2$d%%</string>
+    <string name="update_ready">새 버전 %1$s 설치 준비 완료</string>
+    <string name="update_installing">설치를 진행하는 중…</string>
+    <string name="update_action_check">업데이트 확인</string>
+    <string name="update_action_download">다운로드</string>
+    <string name="update_action_install">지금 설치</string>
+    <string name="update_action_retry">다시 시도</string>
+    <string name="update_action_wait">잠시만 기다려 주세요</string>
+    <string name="update_dialog_title">새 버전 %1$s</string>
+    <string name="update_dialog_message">새 버전을 받아 두었습니다. 지금 설치할까요?</string>
+    <string name="update_later">나중에</string>
+    <string name="update_need_permission">설치 권한을 허용한 뒤 다시 눌러 주세요.</string>
+    <string name="update_err_check">업데이트를 확인하지 못했습니다</string>
+    <string name="update_err_download">새 버전을 받지 못했습니다</string>
+    <string name="update_err_install">설치하지 못했습니다</string>
+    <string name="update_recording">녹화 중에는 설치할 수 없습니다. 녹화를 마친 뒤 설치해 주세요.</string>
+    <string name="settings_info">정보</string>
+    <string name="settings_update_badge">업데이트 있음</string>
 </resources>
