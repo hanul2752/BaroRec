@@ -25,15 +25,15 @@
 앱은 시작할 때(최대 6시간에 한 번) `https://api.github.com/repos/hanul2752/BaroRec/releases/latest`를 확인합니다.
 새 버전이 있으면 APK를 미리 받아 두고 설치를 묻습니다. 설치 확인은 Android 정책상 사용자가 한 번 눌러야 합니다.
 
-1. `app/build.gradle.kts`의 `versionCode`(정수, 반드시 증가)와 `versionName`을 올립니다. `versionName`은 **소수점 아래 두 자리**(예: `1.20` → `1.21`)로 씁니다.
+1. `app/build.gradle.kts`의 `versionCode`(정수, 반드시 증가)와 `versionName`을 올립니다. `versionName`은 **주.부.수** 세 숫자로 씁니다. 기능 추가는 가운데(`1.21.0` → `1.22.0`), 버그 수정은 마지막(`1.21.0` → `1.21.1`) 숫자를 올립니다.
 2. **이전 버전과 같은 서명 키**로 APK를 빌드합니다. 키가 다르면 설치가 실패합니다.
-3. GitHub에서 태그 `v<versionName>`(예: `v1.21`)으로 Release를 만들고 APK 파일을 첨부합니다.
+3. GitHub에서 태그 `v<versionName>`(예: `v1.21.0`)으로 Release를 만들고 APK 파일을 첨부합니다.
    릴리스 본문은 앱에 "변경 사항"으로 표시됩니다.
 4. 저장소가 **공개** 상태여야 앱이 릴리스를 읽을 수 있습니다.
    비공개로 유지하려면 APK 배포용 공개 저장소를 따로 만들고 `Updater.REPOSITORY`를 바꾸세요.
 
 ## 자동 릴리스 설정 (GitHub Actions)
-`v1.21` 같은 태그를 push하면 `.github/workflows/release.yml`이 서명된 APK를 빌드해 Release에 올립니다.
+`v1.21.0` 같은 태그를 push하면 `.github/workflows/release.yml`이 서명된 APK를 빌드해 Release에 올립니다.
 
 1. 저장소 Settings → Secrets and variables → Actions → New repository secret에서 아래 4개를 추가합니다.
 
@@ -46,13 +46,13 @@
 
 2. 새 버전 배포:
    ```bash
-   # app/build.gradle.kts 에서 versionCode +1, versionName = "1.21"
-   git commit -am "Release 1.21"
-   git tag -a v1.21 -m "• 변경 사항 1
+   # app/build.gradle.kts 에서 versionCode +1, versionName = "1.21.0"
+   git commit -am "Release 1.21.0"
+   git tag -a v1.21.0 -m "• 변경 사항 1
    • 변경 사항 2"
-   git push && git push origin v1.21
+   git push && git push origin v1.21.0
    ```
    태그 메시지가 릴리스 노트가 되고, 앱 도움말 화면의 "변경 사항"에 표시됩니다.
-   태그와 `versionName`이 다르거나, `versionName`이 두 자리 소수 형식이 아니면 빌드가 멈춥니다.
+   태그와 `versionName`이 다르거나, `versionName`이 주.부.수 형식이 아니면 빌드가 멈춥니다.
 
 Actions 탭에서 Release 워크플로를 수동 실행하면 디버그 APK 빌드만 확인할 수 있습니다.

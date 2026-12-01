@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
  * GitHub Releases에서 새 버전을 확인하고, APK를 PackageInstaller 세션에 미리 받아 둔다.
  * 설치는 사용자가 한 번 확인해야 한다 (Android 정책).
  *
- * 배포 방법: versionCode와 versionName(소수점 아래 두 자리, 예: 1.21)을 올려 빌드하고,
+ * 배포 방법: versionCode와 versionName(주.부.수, 예: 1.21.0)을 올려 빌드하고,
  * 같은 서명 키로 서명한 APK를 태그 `v<versionName>` 릴리스에 첨부한다. 저장소는 공개 상태여야 한다.
  */
 object Updater {
@@ -244,8 +244,8 @@ object Updater {
 
     /**
      * 버전 비교. a > b면 양수.
-     * "1.20"처럼 점이 하나인 버전끼리는 소수로 비교하고(1.3 = 1.30 > 1.21),
-     * 예전 "1.2.0" 형식이 섞이면 점으로 나눈 숫자를 차례로 비교한다.
+     * 기본은 주.부.수(1.21.0)를 점으로 나눈 숫자로 차례로 비교한다 (1.21.0 > 1.20 > 1.2.0).
+     * 점이 하나인 예전 버전끼리(1.20 등)는 소수로 비교한다.
      */
     fun compareVersions(a: String, b: String): Int {
         val decimal = Regex("""^\d+(\.\d+)?$""")
