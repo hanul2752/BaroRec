@@ -7,3 +7,4 @@
 - 이미 배포된 1.20(점 하나 형식)보다 커야 하므로 새 버전은 1.21.0부터 이어 간다.
 - 버전을 올릴 때 `versionCode`(정수)도 반드시 1 올린다.
 - 버전을 올리면 `RELEASE_NOTES.md`를 그 버전의 변경 사항(한국어, • 목록)으로 바꾼다. 기본 브랜치에 push하면 자동으로 릴리스된다.
+- PC 버전(`desktop/`)도 같은 규칙: `desktop/package.json`의 `version`을 주.부.수로 올리고 `desktop/RELEASE_NOTES.md`를 바꾼다. 태그는 `desktop-v1.0.0` 형식이며 push하면 자동 릴리스된다. 안드로이드와 버전 번호는 따로 간다.

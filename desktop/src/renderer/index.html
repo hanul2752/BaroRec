@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: file:; media-src 'self' file: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>바로녹화</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app" data-phase="idle">
+  <aside class="side">
+    <div class="brand"><span class="brand-mark"></span>바로녹화</div>
+    <button class="nav active" data-tab="record"><span data-icon="tabRecord"></span>녹화</button>
+    <button class="nav" data-tab="library"><span data-icon="library"></span>내 영상</button>
+    <button class="nav" data-tab="settings"><span data-icon="settings"></span>설정</button>
+    <button class="nav" data-tab="help"><span data-icon="info"></span>도움말<i class="dot" id="update-dot"></i></button>
+    <div class="live" id="live"><i></i><span id="live-text">녹화 중</span></div>
+    <div class="side-foot" id="side-version"></div>
+  </aside>
+
+  <main class="main">
+    <!-- 녹화 -->
+    <section class="page active" id="page-record">
+      <div class="head"><div class="grow"><h1>바로녹화</h1><div class="sub">게임, 강의, 일상의 순간을 담아보세요.</div></div></div>
+      <div class="rec-grid">
+        <div>
+          <div class="card rec-hero">
+            <button class="rec-btn" id="rec-btn" aria-label="녹화 시작"><span class="pulse"></span><span class="ring"></span><span class="core"></span><span class="num" id="rec-num">3</span></button>
+            <div class="timer tnum" id="timer">00:00</div>
+            <div class="status" id="status">녹화 준비 완료</div>
+            <div class="hint" id="hint">녹화할 화면을 고르고 버튼을 누르세요</div>
+            <div class="controls">
+              <div class="ctl"><button class="icon-btn" id="btn-pause" aria-label="일시정지"></button><span id="pause-label">일시정지</span></div>
+              <div class="ctl"><button class="icon-btn" id="btn-capture" aria-label="캡처"></button><span>캡처</span></div>
+            </div>
+            <div class="chips">
+              <button class="chip" id="chip-quality"></button>
+              <button class="chip" id="chip-system"></button>
+              <button class="chip" id="chip-mic"></button>
+              <button class="chip" id="chip-countdown"></button>
+            </div>
+          </div>
+          <div class="card tips">
+            <div class="tip"><span data-icon="keyboard"></span><div><kbd>Alt</kbd>+<kbd>F9</kbd> 녹화 시작·종료 · <kbd>Alt</kbd>+<kbd>F10</kbd> 일시정지 · <kbd>Alt</kbd>+<kbd>F11</kbd> 캡처</div></div>
+            <div class="tip"><span data-icon="pen"></span><div>녹화 중 <kbd>Ctrl</kbd>을 누른 채 <b>오른쪽 마우스로 끌면</b> 화면에 그립니다. 도형과 색은 위쪽 제어 패널에서 고릅니다.</div></div>
+            <div class="tip"><span data-icon="shield"></span><div>보호된 콘텐츠(일부 영상·DRM)는 검게 녹화될 수 있습니다. 비밀번호와 알림 노출에 주의해 주세요.</div></div>
+          </div>
+        </div>
+        <div class="card sources">
+          <div class="sources-head"><b>녹화할 화면</b><button class="icon-btn" id="btn-sources" aria-label="목록 새로고침"></button></div>
+          <div id="source-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 내 영상 -->
+    <section class="page" id="page-library">
+      <div class="head">
+        <div class="grow"><h1>내 영상</h1><div class="sub" id="lib-count"></div></div>
+        <button class="btn ghost" id="btn-import"><span data-icon="cut"></span>불러와서 편집</button>
+        <button class="btn ghost" id="btn-folder"><span data-icon="folder"></span>폴더 열기</button>
+        <button class="icon-btn" id="btn-lib-refresh" aria-label="새로고침"></button>
+      </div>
+      <div class="lib-grid" id="lib-grid"></div>
+      <div class="empty" id="lib-empty" hidden>
+        <div class="big"><span data-icon="library"></span></div>
+        <b>아직 녹화한 영상이 없습니다</b>
+        녹화 탭에서 녹화를 시작해 주세요.
+      </div>
+    </section>
+
+    <!-- 설정 -->
+    <section class="page" id="page-settings">
+      <div class="head"><div class="grow"><h1>설정</h1><div class="sub">설정은 다음 녹화부터 적용됩니다.</div></div></div>
+      <div class="section">화질과 프레임</div>
+      <div class="card rows">
+        <div class="row"><div class="rt"><b>해상도</b><span>원본은 화면 크기 그대로, 1080p·720p는 짧은 변 기준으로 줄입니다.</span></div>
+          <div class="seg" id="seg-res"><button data-v="source">원본</button><button data-v="1080">1080p</button><button data-v="720">720p</button></div></div>
+        <div class="row"><div class="rt"><b>프레임</b><span id="fps-caption"></span></div>
+          <div class="seg" id="seg-fps"><button data-v="30">30fps</button><button data-v="60">60fps</button></div></div>
+      </div>
+      <div class="section">소리</div>
+      <div class="card rows">
+        <div class="row click" data-toggle="systemAudio"><div class="ri" data-icon="speaker"></div><div class="rt"><b>시스템 소리 녹음</b><span>게임·영상 등 PC에서 나는 소리를 녹음합니다.</span></div><div class="switch"></div></div>
+        <div class="row click" data-toggle="mic"><div class="ri" data-icon="mic"></div><div class="rt"><b>마이크 소리 녹음</b><span>목소리를 함께 녹음합니다.</span></div><div class="switch"></div></div>
+        <div class="row"><div class="ri" data-icon="mic"></div><div class="rt"><b>마이크 장치</b><span>녹음에 쓸 마이크</span></div><select id="mic-device"></select></div>
+      </div>
+      <div class="section">녹화</div>
+      <div class="card rows">
+        <div class="row click" data-toggle="countdown"><div class="ri" data-icon="timer"></div><div class="rt"><b>3초 카운트다운</b><span>녹화 전 준비할 시간을 줍니다.</span></div><div class="switch"></div></div>
+        <div class="row"><div class="ri" data-icon="hourglass"></div><div class="rt"><b>녹화 시간 제한</b><span>정한 시간이 지나면 자동으로 저장합니다.</span></div><select id="time-limit"></select></div>
+        <div class="row click" data-toggle="pauseOnLock"><div class="ri" data-icon="lock"></div><div class="rt"><b>잠금·절전 시 일시정지</b><span>PC를 잠그면 멈추고, 잠금을 풀면 이어서 녹화합니다.</span></div><div class="switch"></div></div>
+        <div class="row click" data-toggle="showPanel"><div class="ri" data-icon="layers"></div><div class="rt"><b>제어 패널 표시</b><span>녹화 중 화면 위에 작은 패널을 띄웁니다. 패널은 녹화되지 않습니다.</span></div><div class="switch"></div></div>
+      </div>
+      <div class="section">저장</div>
+      <div class="card rows">
+        <div class="row"><div class="ri" data-icon="folder"></div><div class="rt"><b>저장 폴더</b><span class="path" id="save-dir"></span></div><button class="btn" id="btn-choose-dir">변경</button></div>
+      </div>
+      <div class="section">정보</div>
+      <div class="card rows">
+        <div class="row click" data-toggle="autoUpdate"><div class="ri" data-icon="refresh"></div><div class="rt"><b>자동 업데이트</b><span>앱을 열 때 새 버전을 확인하고 미리 받아 둡니다.</span></div><div class="switch"></div></div>
+      </div>
+    </section>
+
+    <!-- 도움말 -->
+    <section class="page" id="page-help">
+      <div class="head"><div class="grow"><h1>도움말</h1></div></div>
+      <div class="card ver">
+        <div class="ver-top"><span class="brand-mark"></span><div><b style="font-size:19px">바로녹화 PC</b><div class="sub tnum" id="help-version"></div></div></div>
+        <div class="pill" id="update-pill"><i></i><span></span></div>
+        <div class="bar" id="update-bar" hidden><div></div></div>
+        <div class="notes" id="update-notes" hidden></div>
+        <button class="btn lg" id="update-action"></button>
+      </div>
+      <div class="section">단축키</div>
+      <div class="card keys" id="keys"></div>
+      <div class="section">사용 방법</div>
+      <div class="card" id="help-usage"></div>
+      <div class="section">문제 해결</div>
+      <div class="card" id="help-trouble"></div>
+    </section>
+  </main>
+</div>
+
+<!-- 자르기 -->
+<div class="modal" id="trim-modal">
+  <div class="dialog trim">
+    <div class="trim-head"><h3>영상 자르기</h3>
+      <button class="btn ghost" id="trim-gif"><span data-icon="gif"></span>GIF</button>
+      <button class="icon-btn" id="trim-close" aria-label="닫기"></button></div>
+    <video id="trim-video" preload="auto"></video>
+    <div class="times">
+      <div class="t"><small>시작</small><b class="tnum" id="trim-start">00:00.0</b></div>
+      <span class="len tnum" id="trim-len"></span>
+      <div class="t"><small>끝</small><b class="tnum" id="trim-end">00:00.0</b></div>
+    </div>
+    <div class="range" id="trim-range">
+      <canvas id="trim-strip"></canvas>
+      <div class="dim" id="dim-l"></div><div class="dim" id="dim-r"></div>
+      <div class="sel" id="trim-sel"></div>
+      <div class="handle l" id="h-l"></div><div class="handle r" id="h-r"></div>
+      <div class="head" id="trim-head"></div>
+    </div>
+    <div class="note">양쪽 손잡이를 끌어 남길 구간을 고르세요. 스페이스바로 선택 구간을 재생합니다. 다시 인코딩하지 않아 빠르며, 시작점은 가까운 키프레임에 맞춰집니다.</div>
+    <div class="btns">
+      <button class="btn ghost" id="trim-overwrite">원본 덮어쓰기</button>
+      <button class="btn primary" id="trim-save"><span data-icon="check"></span>사본 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 선택·확인 대화상자 -->
+<div class="modal" id="dialog-modal">
+  <div class="dialog">
+    <h3 id="dlg-title"></h3>
+    <p id="dlg-message"></p>
+    <div id="dlg-body"></div>
+    <div class="btns" id="dlg-buttons"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="icons.js"></script>
+<script src="format.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

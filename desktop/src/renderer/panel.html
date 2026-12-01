@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>바로녹화 제어</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  html, body { background: transparent; overflow: hidden; }
+  .panel { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px; width: max-content; }
+  .bar1, .bar2 { display: flex; align-items: center; gap: 6px; background: rgba(21,23,32,.95); border: 1px solid rgba(255,255,255,.15); border-radius: 26px; padding: 6px 8px 6px 6px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .bar2 { border-radius: 18px; padding: 8px 10px; display: none; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .trow { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+  .open .bar2 { display: flex; }
+  .grip { width: 22px; height: 36px; display: grid; place-items: center; color: var(--text3); cursor: grab; }
+  .grip:active { cursor: grabbing; }
+  .stat { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 2px; font-weight: 800; font-size: 15px; cursor: grab; }
+  .stat i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  [data-phase="recording"] .stat i { animation: blink 1s steps(2) infinite; }
+  [data-phase="paused"] .stat i { background: var(--amber); }
+  .b { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #282b36; }
+  .b:hover { background: #333744; }
+  .b .ic { width: 18px; height: 18px; }
+  .b.stop { background: var(--accent); }
+  .b.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .t { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--text2); }
+  .t:hover { background: #282b36; color: var(--text); }
+  .t.on { background: var(--accent); color: var(--text); }
+  .t .ic { width: 18px; height: 18px; }
+  .sep { width: 1px; height: 22px; background: rgba(255,255,255,.15); margin: 0 4px; }
+  .c { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(0,0,0,.4); }
+  .c.on { box-shadow: 0 0 0 2px #0b0c10, 0 0 0 4px var(--text); }
+  .w { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+  .w span { display: block; border-radius: 50%; background: var(--text2); }
+  .w.on { background: #282b36; }
+  .w.on span { background: var(--text); }
+  .tip { color: var(--text3); font-size: 11.5px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="panel" id="panel" data-phase="recording">
+  <div class="bar1">
+    <div class="grip" id="grip" title="끌어서 이동"></div>
+    <div class="stat" id="stat"><i></i><span class="tnum" id="time">00:00</span></div>
+    <button class="b" id="pause" title="일시정지 (Alt+F10)"></button>
+    <button class="b" id="capture" title="캡처 (Alt+F11)"></button>
+    <button class="b" id="draw" title="그리기 도구"></button>
+    <button class="b stop" id="stop" title="종료·저장 (Alt+F9)"></button>
+  </div>
+  <div class="bar2" id="tools"></div>
+</div>
+<script src="icons.js"></script>
+<script src="format.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

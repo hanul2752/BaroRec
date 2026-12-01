@@ -1,5 +1,7 @@
 # 바로녹화 (BaroRec)
 
+> PC(Windows) 버전은 [`desktop/`](desktop/README.md) 폴더에 있습니다.
+
 간편한 Android 화면 녹화 앱. 원본 BaroRecorder 0.1.10의 기능을 새로 구현하고 UI를 다시 디자인했습니다.
 
 ## 기능
