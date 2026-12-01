@@ -32,6 +32,15 @@
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:text="@string/trim_title" />
+
+            <TextView
+                android:id="@+id/save_gif"
+                style="@style/Button.Small"
+                android:background="@drawable/bg_chip"
+                android:drawableStart="@drawable/ic_gif_small"
+                android:drawablePadding="6dp"
+                android:drawableTint="@color/text"
+                android:text="@string/gif_button" />
         </LinearLayout>
 
         <FrameLayout
@@ -225,6 +234,7 @@
                 android:indeterminateTint="@color/accent" />
 
             <TextView
+                android:id="@+id/saving_text"
                 style="@style/Text.Body"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

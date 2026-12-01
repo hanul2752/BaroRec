@@ -77,6 +77,32 @@ object Storage {
         return uri
     }
 
+    /** GIF를 Pictures/BaroRec에 저장한다. [write]가 false를 돌려주면 지운다. */
+    fun saveGif(context: Context, write: (java.io.OutputStream) -> Boolean): Uri? {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "BaroRec_${Formats.fileStamp()}.gif")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/gif")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, PICTURE_DIR)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = runCatching { resolver.insert(imageCollection, values) }.getOrNull() ?: return null
+        val ok = runCatching {
+            resolver.openOutputStream(uri)?.use { raw ->
+                val buffered = java.io.BufferedOutputStream(raw, 256 * 1024)
+                val result = write(buffered)
+                buffered.flush()
+                result
+            } == true
+        }.getOrDefault(false)
+        if (!ok) {
+            discard(context, uri)
+            return null
+        }
+        publish(context, uri)
+        return uri
+    }
+
     fun videos(context: Context): List<Video> {
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,

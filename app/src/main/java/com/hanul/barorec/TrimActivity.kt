@@ -97,6 +97,7 @@ class TrimActivity : Activity() {
         play.setOnClickListener { togglePlay() }
         findViewById<View>(R.id.preview_frame).setOnClickListener { togglePlay() }
         findViewById<View>(R.id.save_copy).setOnClickListener { save(overwrite = false) }
+        findViewById<View>(R.id.save_gif).setOnClickListener { saveGif() }
         findViewById<View>(R.id.overwrite).apply {
             alpha = if (owned) 1f else 0.5f
             setOnClickListener { confirmOverwrite() }
@@ -274,6 +275,41 @@ class TrimActivity : Activity() {
                 } else {
                     toast(getString(R.string.trim_failed))
                 }
+            }
+        }
+    }
+
+    private fun saveGif() {
+        if (durationMs <= 0) return
+        val startMs = range.startMs
+        val endMs = range.endMs
+        val length = endMs - startMs
+        if (length > GifMaker.MAX_LENGTH_MS) {
+            toast(getString(R.string.gif_too_long, Formats.length(length)))
+            return
+        }
+        if (video.isPlaying) video.pause()
+        val text = findViewById<TextView>(R.id.saving_text)
+        text.text = getString(R.string.gif_progress, 0)
+        saving.visibility = View.VISIBLE
+        val app = applicationContext
+        executor.execute {
+            var size = 0L
+            val saved = Storage.saveGif(app) { out ->
+                val counting = object : java.io.FilterOutputStream(out) {
+                    override fun write(b: Int) { out.write(b); size++ }
+                    override fun write(b: ByteArray, off: Int, len: Int) { out.write(b, off, len); size += len }
+                }
+                GifMaker.make(app, this.uri, startMs, endMs, counting,
+                    onProgress = { p -> main.post { if (!destroyed) text.text = getString(R.string.gif_progress, p) } },
+                    isCancelled = { destroyed },
+                )
+            }
+            main.post {
+                if (destroyed) return@post
+                saving.visibility = View.GONE
+                text.setText(R.string.trim_saving)
+                toast(if (saved != null) getString(R.string.gif_saved, Formats.size(size)) else getString(R.string.gif_failed))
             }
         }
     }

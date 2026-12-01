@@ -98,7 +98,7 @@
     <string name="perm_granted">허용됨</string>
     <string name="perm_denied">허용 필요</string>
     <string name="perm_set">설정</string>
-    <string name="settings_footer">설정은 다음 녹화부터 적용됩니다. 영상은 Movies/BaroRec, 캡처는 Pictures/BaroRec에 저장됩니다.</string>
+    <string name="settings_footer">설정은 다음 녹화부터 적용됩니다. 영상은 Movies/BaroRec, 캡처와 GIF는 Pictures/BaroRec에 저장됩니다.</string>
     <string name="version_format">버전 %1$s</string>
 
     <!-- Overlay -->
@@ -170,6 +170,11 @@
     <string name="trim_failed">저장하지 못했습니다. 선택 범위, 저장 공간 또는 파일 권한을 확인하세요.</string>
     <string name="trim_preview_error">영상 미리보기를 열 수 없습니다.</string>
     <string name="trim_too_short">1초 이상 선택해 주세요.</string>
+    <string name="gif_button">GIF</string>
+    <string name="gif_too_long">GIF는 10초 이하로 선택해 주세요. (지금 %1$s)</string>
+    <string name="gif_progress">GIF 만드는 중… %1$d%%</string>
+    <string name="gif_saved">갤러리에 GIF를 저장했습니다 (%1$s).</string>
+    <string name="gif_failed">GIF를 만들지 못했습니다.</string>
 
     <!-- Help / Update -->
     <string name="help_title">도움말</string>
@@ -195,6 +200,8 @@
     <string name="help_draw_body">녹화 중 플로팅 메뉴의 펜 버튼을 누르면 화면에 그릴 수 있고, 그린 내용도 함께 녹화됩니다. 위쪽 도구 막대에서 색을 바꾸고, 되돌리거나 모두 지울 수 있습니다. 체크 버튼을 누르면 그림이 지워지고 그리기가 끝납니다.</string>
     <string name="help_compress_title">용량 줄이기</string>
     <string name="help_compress_body">내 영상에서 영상을 고르고 \'용량 줄이기\'를 누르면 720p 또는 480p로 다시 저장합니다. 원본은 그대로 두고 사본을 만듭니다.</string>
+    <string name="help_gif_title">GIF 만들기</string>
+    <string name="help_gif_body">영상 자르기 화면에서 10초 이하 구간을 고르고 오른쪽 위 \'GIF\'를 누르면 움직이는 이미지로 저장합니다 (Pictures/BaroRec).</string>
     <string name="help_storage_title">저장 위치</string>
     <string name="help_storage_body">영상은 Movies/BaroRec, 캡처는 Pictures/BaroRec 폴더에 저장되어 갤러리에서도 볼 수 있습니다.</string>
     <string name="help_black_title">화면이 검게 녹화돼요</string>
