@@ -721,7 +721,8 @@ class RecorderService : Service() {
         override fun onDisplayRemoved(displayId: Int) = Unit
         override fun onDisplayChanged(displayId: Int) {
             if (displayId != Display.DEFAULT_DISPLAY || !RecorderState.isCapturing) return
-            if (isLandscape() != landscapeAtStart) {
+            // 계속 녹화 설정이면 시스템이 회전된 화면을 비율을 지켜 여백과 함께 넣어 준다.
+            if (isLandscape() != landscapeAtStart && !settings.keepOnRotate) {
                 stopRecording(getString(R.string.msg_orientation_saved))
             }
         }
@@ -752,7 +753,9 @@ class RecorderService : Service() {
                 return
             }
             if (landscape != first) {
-                main.post { if (RecorderState.isCapturing) stopRecording(getString(R.string.msg_size_saved)) }
+                main.post {
+                    if (RecorderState.isCapturing && !settings.keepOnRotate) stopRecording(getString(R.string.msg_size_saved))
+                }
             }
         }
     }

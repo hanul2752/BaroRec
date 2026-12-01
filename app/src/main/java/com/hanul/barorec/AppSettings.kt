@@ -42,6 +42,11 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getInt(KEY_FACECAM_Y, Int.MIN_VALUE)
         set(value) = prefs.edit().putInt(KEY_FACECAM_Y, value).apply()
 
+    /** 화면이 회전해도 녹화를 계속한다(여백을 넣어 맞춤). 끄면 저장 후 종료. */
+    var keepOnRotate: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_ON_ROTATE, true)
+        set(value) = prefs.edit().putBoolean(KEY_KEEP_ON_ROTATE, value).apply()
+
     var countdown: Boolean
         get() = prefs.getBoolean(KEY_COUNTDOWN, true)
         set(value) = prefs.edit().putBoolean(KEY_COUNTDOWN, value).apply()
@@ -82,6 +87,7 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         private const val KEY_MIC = "mic"
         private const val KEY_INTERNAL_AUDIO = "internal_audio"
         private const val KEY_FACECAM = "facecam"
+        private const val KEY_KEEP_ON_ROTATE = "keep_on_rotate"
         private const val KEY_FACECAM_SIZE = "facecam_size"
         private const val KEY_FACECAM_X = "facecam_x"
         private const val KEY_FACECAM_Y = "facecam_y"

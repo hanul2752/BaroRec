@@ -580,6 +580,10 @@ class MainActivity : Activity() {
         val timeLimitAction = View.OnClickListener { chooseTimeLimit() }
         findViewById<View>(R.id.row_time_limit).setOnClickListener(timeLimitAction)
         findViewById<View>(R.id.value_time_limit).setOnClickListener(timeLimitAction)
+        findViewById<View>(R.id.row_rotate).setOnClickListener {
+            settings.keepOnRotate = !settings.keepOnRotate
+            renderSettings()
+        }
         findViewById<View>(R.id.row_screen_off).setOnClickListener {
             settings.pauseOnScreenOff = !settings.pauseOnScreenOff
             renderSettings()
@@ -617,6 +621,7 @@ class MainActivity : Activity() {
         })
         findViewById<Switch>(R.id.switch_countdown).isChecked = settings.countdown
         findViewById<Switch>(R.id.switch_screen_off).isChecked = settings.pauseOnScreenOff
+        findViewById<Switch>(R.id.switch_rotate).isChecked = settings.keepOnRotate
         val limit = settings.timeLimitMinutes
         findViewById<TextView>(R.id.value_time_limit).text =
             if (limit == 0) getString(R.string.settings_time_limit_off) else getString(R.string.settings_time_limit_choice, limit)
