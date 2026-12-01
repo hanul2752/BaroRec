@@ -209,8 +209,16 @@ class MainActivity : Activity() {
             RecorderService.command(this, RecorderService.ACTION_CAPTURE)
         }
         chipQuality.setOnClickListener { selectTab(TAB_SETTINGS) }
+        // 소리 칩: 마이크 → 내부 소리 → 마이크+내부 → 소리 없음 순서로 바꾼다.
         chipMic.setOnClickListener {
-            settings.mic = !settings.mic
+            val (mic, internal) = when {
+                settings.mic && !settings.internalAudio -> false to true
+                !settings.mic && settings.internalAudio -> true to true
+                settings.mic && settings.internalAudio -> false to false
+                else -> true to false
+            }
+            settings.mic = mic
+            settings.internalAudio = internal
             renderChips()
         }
         chipCountdown.setOnClickListener {
@@ -273,10 +281,19 @@ class MainActivity : Activity() {
     private fun renderChips() {
         chipQuality.text = getString(R.string.quality_format, settings.resolution, settings.fps)
         val mic = settings.mic
-        chipMic.setText(if (mic) R.string.chip_mic_on else R.string.chip_mic_off)
-        chipMic.setCompoundDrawablesRelativeWithIntrinsicBounds(
-            if (mic) R.drawable.ic_mic_small else R.drawable.ic_mic_off_small, 0, 0, 0)
-        chipMic.alpha = if (mic) 1f else 0.7f
+        val internal = settings.internalAudio
+        chipMic.setText(when {
+            mic && internal -> R.string.chip_both
+            internal -> R.string.chip_internal
+            mic -> R.string.chip_mic_on
+            else -> R.string.chip_mic_off
+        })
+        chipMic.setCompoundDrawablesRelativeWithIntrinsicBounds(when {
+            internal -> R.drawable.ic_speaker_small
+            mic -> R.drawable.ic_mic_small
+            else -> R.drawable.ic_mic_off_small
+        }, 0, 0, 0)
+        chipMic.alpha = if (mic || internal) 1f else 0.7f
         val countdown = settings.countdown
         chipCountdown.setText(if (countdown) R.string.chip_countdown_on else R.string.chip_countdown_off)
         chipCountdown.alpha = if (countdown) 1f else 0.7f
@@ -540,6 +557,10 @@ class MainActivity : Activity() {
             settings.mic = !settings.mic
             renderSettings()
         }
+        findViewById<View>(R.id.row_internal).setOnClickListener {
+            settings.internalAudio = !settings.internalAudio
+            renderSettings()
+        }
         findViewById<View>(R.id.row_countdown).setOnClickListener {
             settings.countdown = !settings.countdown
             renderSettings()
@@ -576,6 +597,7 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.fps_caption).setText(
             if (fps == 60) R.string.settings_fps_caption_60 else R.string.settings_fps_caption_30)
         findViewById<Switch>(R.id.switch_mic).isChecked = settings.mic
+        findViewById<Switch>(R.id.switch_internal).isChecked = settings.internalAudio
         findViewById<Switch>(R.id.switch_countdown).isChecked = settings.countdown
         findViewById<Switch>(R.id.switch_screen_off).isChecked = settings.pauseOnScreenOff
         val limit = settings.timeLimitMinutes

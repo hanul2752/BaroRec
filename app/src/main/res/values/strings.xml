@@ -24,6 +24,8 @@
     <string name="action_stop">종료 · 저장</string>
     <string name="chip_mic_on">마이크</string>
     <string name="chip_mic_off">소리 없음</string>
+    <string name="chip_internal">내부 소리</string>
+    <string name="chip_both">마이크+내부</string>
     <string name="chip_countdown_on">3초</string>
     <string name="chip_countdown_off">바로 시작</string>
     <string name="quality_format">%1$dp · %2$dfps</string>
@@ -57,7 +59,9 @@
     <string name="settings_fps_caption_60">60fps · 기기 지원 시</string>
     <string name="settings_sound">소리</string>
     <string name="settings_mic">마이크 소리 녹음</string>
-    <string name="settings_mic_caption">내부 소리 녹음은 준비 중입니다.</string>
+    <string name="settings_mic_caption">주변 소리와 목소리를 녹음합니다.</string>
+    <string name="settings_internal">내부 소리 녹음</string>
+    <string name="settings_internal_caption">게임·영상 등 앱 소리를 녹음합니다. 녹음을 막은 앱의 소리는 녹음되지 않습니다.</string>
     <string name="settings_recording">녹화</string>
     <string name="settings_countdown">3초 카운트다운</string>
     <string name="settings_countdown_caption">녹화 전 다른 화면으로 이동할 시간을 줍니다.</string>
@@ -92,6 +96,8 @@
     <string name="notif_saving">영상을 저장하는 중…</string>
     <string name="notif_mic">마이크</string>
     <string name="notif_silent">소리 없음</string>
+    <string name="audio_internal">내부 소리</string>
+    <string name="audio_both">마이크+내부 소리</string>
     <string name="notif_time_limit">%1$d분 제한</string>
     <string name="notif_secure">보호된 화면 감지됨</string>
     <string name="cancel">취소</string>
@@ -111,7 +117,8 @@
     <string name="msg_secure_detected">화면이 검게 녹화되고 있습니다. 녹화 방지(보호된) 화면은 Android 정책상 녹화할 수 없습니다.</string>
     <string name="msg_time_limit">설정한 녹화 시간(%1$d분)이 지나 저장했습니다.</string>
     <string name="msg_screen_on_resumed">녹화를 다시 시작했습니다.</string>
-    <string name="msg_mic_denied">마이크 권한이 없어 소리 없이 녹화합니다.</string>
+    <string name="msg_mic_denied">마이크(녹음) 권한이 없어 소리 없이 녹화합니다.</string>
+    <string name="msg_internal_failed">내부 소리 녹음을 시작하지 못해 기존 방식으로 녹화합니다.</string>
     <string name="err_capture">캡처하지 못했습니다. 다시 눌러 주세요.</string>
     <string name="err_need_space">저장 공간을 250MB 이상 확보해 주세요.</string>
     <string name="err_no_consent">화면 공유 승인이 없습니다.</string>
@@ -165,7 +172,7 @@
     <string name="help_autostop_title">녹화가 저절로 끝났어요</string>
     <string name="help_autostop_body">저장 공간 부족(250MB 미만), 파일 크기 한도, 화면 방향 변경, 화면 공유 종료 시 영상을 안전하게 저장하고 녹화를 끝냅니다.</string>
     <string name="help_sound_title">소리가 녹음되지 않아요</string>
-    <string name="help_sound_body">현재는 마이크 소리만 녹음됩니다. 설정에서 마이크 녹음을 켜고 마이크 권한을 허용했는지 확인하세요.</string>
+    <string name="help_sound_body">설정 → 소리에서 마이크 또는 내부 소리 녹음을 켜고 녹음 권한을 허용했는지 확인하세요. 내부 소리는 녹음을 막아 둔 앱(일부 게임, 통화, 보호된 영상)에서는 녹음되지 않습니다.</string>
     <string name="help_footer">업데이트는 GitHub(%1$s) 릴리스에서 받습니다.</string>
 
     <string name="update_checking">새 버전 확인 중…</string>

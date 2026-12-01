@@ -19,6 +19,11 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_MIC, true)
         set(value) = prefs.edit().putBoolean(KEY_MIC, value).apply()
 
+    /** 내부 소리(다른 앱의 재생 소리) 녹음. Android 10 이상. */
+    var internalAudio: Boolean
+        get() = prefs.getBoolean(KEY_INTERNAL_AUDIO, false)
+        set(value) = prefs.edit().putBoolean(KEY_INTERNAL_AUDIO, value).apply()
+
     var countdown: Boolean
         get() = prefs.getBoolean(KEY_COUNTDOWN, true)
         set(value) = prefs.edit().putBoolean(KEY_COUNTDOWN, value).apply()
@@ -57,6 +62,7 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         private const val KEY_PAUSE_SCREEN_OFF = "pause_on_screen_off"
         private const val KEY_FPS = "fps"
         private const val KEY_MIC = "mic"
+        private const val KEY_INTERNAL_AUDIO = "internal_audio"
         private const val KEY_COUNTDOWN = "countdown"
         private const val KEY_ASKED_NOTIFICATION = "asked_notification"
         private const val KEY_OVERLAY_X = "overlay_x"

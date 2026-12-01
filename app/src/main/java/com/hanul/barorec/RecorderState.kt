@@ -14,6 +14,7 @@ object RecorderState {
         private set
     @Volatile var countdown: Int = 0
     @Volatile var micActive: Boolean = false
+    @Volatile var internalAudioActive: Boolean = false
     @Volatile var width: Int = 0
     @Volatile var height: Int = 0
     @Volatile var fps: Int = 0

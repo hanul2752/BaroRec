@@ -88,6 +88,9 @@ class RecorderService : Service() {
     private var dpi = 0
     private var fps = 30
     private var withMic = false
+    private var withInternal = false
+    /** 내부 소리 녹음 시 쓰는 녹화기. null이면 MediaRecorder 경로. */
+    private var codec: CodecRecorder? = null
     private var recorderStarted = false
     private var finishing = false
     private var capturing = false
@@ -150,7 +153,10 @@ class RecorderService : Service() {
         if (!finishing && RecorderState.isActive) {
             // 비정상 종료: 가능한 만큼 저장하고 정리한다.
             finishing = true
-            val ok = recorderStarted && runCatching { recorder?.stop() }.isSuccess
+            val c = codec
+            val ok = recorderStarted && if (c != null) runCatching { c.stop() }.getOrDefault(false)
+                else runCatching { recorder?.stop() }.isSuccess
+            codec = null
             releaseResources()
             outputUri?.let { if (ok) Storage.publish(this, it) else Storage.discard(this, it) }
             RecorderState.update(Phase.IDLE)
@@ -179,6 +185,8 @@ class RecorderService : Service() {
         finishing = false
         recorderStarted = false
         firstContentLandscape = null
+        withInternal = settings.internalAudio &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         withMic = settings.mic &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         RecorderState.update(Phase.STARTING)
@@ -272,6 +280,14 @@ class RecorderService : Service() {
     private fun beginRecording() {
         val mp = projection ?: return fail(getString(R.string.err_no_consent))
         computeSize()
+        if (withInternal) {
+            if (startCodecRecording(mp)) {
+                onRecordingStarted()
+                return
+            }
+            withInternal = false
+            toast(getString(R.string.msg_internal_failed))
+        }
         try {
             prepareRecorder(withMic)
         } catch (e: Exception) {
@@ -300,8 +316,59 @@ class RecorderService : Service() {
         } catch (e: Exception) {
             return fail(getString(R.string.err_start, e.message ?: e.javaClass.simpleName))
         }
+        onRecordingStarted()
+    }
 
+    /** 내부 소리 녹음 경로로 시작한다. 실패하면 자원을 정리하고 false (VirtualDisplay는 만들지 않은 상태). */
+    private fun startCodecRecording(mp: MediaProjection): Boolean {
+        try {
+            ensureOutput()
+        } catch (e: Exception) {
+            return false
+        }
+        val callbacks = object : CodecRecorder.Listener {
+            override fun onError(error: Throwable) {
+                main.post { stopRecording(getString(R.string.msg_record_error)) }
+            }
+
+            override fun onMaxSizeReached() {
+                main.post { stopRecording(getString(R.string.msg_max_size)) }
+            }
+        }
+        fun create(mic: Boolean): CodecRecorder? {
+            val c = CodecRecorder(mp, output!!.fileDescriptor, width, height, fps, bitrate(),
+                captureInternal = true, captureMic = mic, maxBytes = MAX_FILE_BYTES, listener = callbacks)
+            return try {
+                c.prepare()
+                c
+            } catch (e: Exception) {
+                c.release()
+                null
+            }
+        }
+        // 마이크와 함께 준비하지 못하면 내부 소리만으로 다시 시도한다.
+        val c = create(withMic) ?: (if (withMic) create(false)?.also { withMic = false } else null) ?: return false
+        try {
+            c.start()
+            virtualDisplay = mp.createVirtualDisplay(
+                "BaroRec", width, height, dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                c.inputSurface, null, main,
+            )
+        } catch (e: Exception) {
+            c.release()
+            fail(getString(R.string.err_start, e.message ?: e.javaClass.simpleName))
+            return true // 이미 정리됨: 다른 경로로 다시 시도하지 않는다.
+        }
+        codec = c
+        recorderStarted = true
+        return true
+    }
+
+    private fun onRecordingStarted() {
+        if (!RecorderState.isActive || finishing) return
         RecorderState.micActive = withMic
+        RecorderState.internalAudioActive = withInternal
         RecorderState.width = width
         RecorderState.height = height
         RecorderState.fps = fps
@@ -324,7 +391,7 @@ class RecorderService : Service() {
     }
 
     @Throws(IOException::class)
-    private fun prepareRecorder(mic: Boolean) {
+    private fun ensureOutput() {
         if (outputUri == null) {
             val uri = Storage.createVideo(this, Storage.newVideoName())
                 ?: throw IOException(getString(R.string.err_create_file))
@@ -332,6 +399,11 @@ class RecorderService : Service() {
             output = contentResolver.openFileDescriptor(uri, "rw")
                 ?: throw IOException(getString(R.string.err_create_file))
         }
+    }
+
+    @Throws(IOException::class)
+    private fun prepareRecorder(mic: Boolean) {
+        ensureOutput()
         val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
         recorder = r
         if (mic) r.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -357,6 +429,9 @@ class RecorderService : Service() {
         r.setOnErrorListener { _, _, _ -> main.post { stopRecording(getString(R.string.msg_record_error)) } }
         r.prepare()
     }
+
+    /** VirtualDisplay가 그려야 할 인코더 입력 표면. */
+    private fun encoderSurface(): android.view.Surface? = codec?.inputSurface ?: recorder?.surface
 
     private fun bitrate(): Int {
         val bits = width.toLong() * height * fps * 0.12
@@ -422,16 +497,21 @@ class RecorderService : Service() {
     private fun setPaused(pause: Boolean) {
         val from = if (pause) Phase.RECORDING else Phase.PAUSED
         if (RecorderState.phase != from) return
+        val c = codec
         when (from) {
             Phase.RECORDING -> {
-                val r = recorder ?: return
-                if (runCatching { r.pause() }.isFailure) return
+                if (c != null) c.pause() else {
+                    val r = recorder ?: return
+                    if (runCatching { r.pause() }.isFailure) return
+                }
                 RecorderState.markPaused()
                 RecorderState.update(Phase.PAUSED)
             }
             Phase.PAUSED -> {
-                val r = recorder ?: return
-                if (runCatching { r.resume() }.isFailure) return
+                if (c != null) c.resume() else {
+                    val r = recorder ?: return
+                    if (runCatching { r.resume() }.isFailure) return
+                }
                 RecorderState.markResumed()
                 RecorderState.update(Phase.RECORDING)
                 blackStreak = 0
@@ -466,16 +546,19 @@ class RecorderService : Service() {
         updateNotification()
 
         val r = recorder
+        val c = codec
         val vd = virtualDisplay
         val pfd = output
         val uri = outputUri
         recorder = null
+        codec = null
         virtualDisplay = null
         output = null
         outputUri = null
 
         worker.execute {
-            val ok = recorderStarted && runCatching { r?.stop() }.isSuccess
+            val ok = recorderStarted && if (c != null) runCatching { c.stop() }.getOrDefault(false)
+                else runCatching { r?.stop() }.isSuccess
             runCatching { r?.release() }
             runCatching { vd?.release() }
             runCatching { pfd?.close() }
@@ -525,6 +608,8 @@ class RecorderService : Service() {
 
     private fun releaseResources() {
         releaseRecorder()
+        codec?.release()
+        codec = null
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
         runCatching { output?.close() }
@@ -680,7 +765,7 @@ class RecorderService : Service() {
         var done = false
 
         fun restore() {
-            recorder?.let { r -> runCatching { vd.surface = r.surface } }
+            encoderSurface()?.let { sf -> runCatching { vd.surface = sf } }
             runCatching { reader.close() }
         }
 
@@ -767,7 +852,7 @@ class RecorderService : Service() {
         fun finish(black: Boolean?) {
             if (done) return
             done = true
-            recorder?.let { r -> runCatching { vd.surface = r.surface } }
+            encoderSurface()?.let { sf -> runCatching { vd.surface = sf } }
             runCatching { reader.close() }
             sampling = false
             if (black != null) onSample(black)
@@ -850,7 +935,7 @@ class RecorderService : Service() {
         val detailBase = buildString {
             append(RecorderState.width).append('×').append(RecorderState.height)
             append(" · ").append(RecorderState.fps).append("fps · ")
-            append(getString(if (RecorderState.micActive) R.string.notif_mic else R.string.notif_silent))
+            append(getString(audioLabel(RecorderState.micActive, RecorderState.internalAudioActive)))
         }
         val withLimit = if (timeLimitMs > 0) detailBase + " · " + getString(R.string.notif_time_limit, (timeLimitMs / 60_000L).toInt()) else detailBase
         val detail = if (secureDetected) getString(R.string.notif_secure) + " · " + withLimit else withLimit
@@ -890,6 +975,13 @@ class RecorderService : Service() {
     }
 
     // endregion
+
+    private fun audioLabel(mic: Boolean, internal: Boolean): Int = when {
+        mic && internal -> R.string.audio_both
+        internal -> R.string.audio_internal
+        mic -> R.string.notif_mic
+        else -> R.string.notif_silent
+    }
 
     private fun toast(message: String) {
         Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()

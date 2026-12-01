@@ -60,7 +60,9 @@ class CaptureRequestActivity : Activity() {
             settings.askedNotification = true
             needed += Manifest.permission.POST_NOTIFICATIONS
         }
-        if (settings.mic && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if ((settings.mic || settings.internalAudio) &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
             needed += Manifest.permission.RECORD_AUDIO
         }
         if (needed.isNotEmpty()) {
