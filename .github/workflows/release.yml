@@ -1,7 +1,7 @@
 name: Release
 
 # v1.2.0 같은 태그를 push하면 서명된 APK를 빌드해 GitHub Release에 올린다.
-# 수동 실행(workflow_dispatch)은 빌드만 확인하고 디버그 APK를 아티팩트로 남긴다.
+# 수동 실행(workflow_dispatch)은 서명하지 않은 릴리스 APK를 아티팩트로 남긴다.
 on:
   push:
     tags:
@@ -69,12 +69,12 @@ jobs:
           NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
           gh release create "$GITHUB_REF_NAME" "$OUT" --title "바로녹화 ${GITHUB_REF_NAME}" --notes "${NOTES:-새 버전}"
 
-      - name: 디버그 빌드 (수동 실행)
+      - name: 릴리스 빌드 확인 (수동 실행, 서명 없음)
         if: github.event_name == 'workflow_dispatch'
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: BaroRec-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: BaroRec-release-unsigned
+          path: app/build/outputs/apk/release/*.apk
