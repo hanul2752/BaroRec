@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">바로녹화</string>
+
+    <!-- Tabs -->
+    <string name="tab_record">녹화</string>
+    <string name="tab_library">내 영상</string>
+    <string name="tab_settings">설정</string>
+
+    <!-- Record page -->
+    <string name="record_subtitle">게임, 강의, 일상의 순간을 담아보세요.</string>
+    <string name="status_ready">녹화 준비 완료</string>
+    <string name="status_starting">녹화 준비 중</string>
+    <string name="status_countdown">%1$d초 후 녹화 시작</string>
+    <string name="status_recording">녹화 중</string>
+    <string name="status_paused">일시정지</string>
+    <string name="status_saving">저장 중…</string>
+    <string name="hint_tap_to_start">버튼을 눌러 녹화를 시작하세요</string>
+    <string name="hint_tap_to_stop">버튼을 누르면 종료하고 저장합니다</string>
+    <string name="hint_tap_to_cancel">버튼을 누르면 취소합니다</string>
+    <string name="action_pause">일시정지</string>
+    <string name="action_resume">다시 시작</string>
+    <string name="action_capture">캡처</string>
+    <string name="action_stop">종료 · 저장</string>
+    <string name="chip_mic_on">마이크</string>
+    <string name="chip_mic_off">소리 없음</string>
+    <string name="chip_countdown_on">3초</string>
+    <string name="chip_countdown_off">바로 시작</string>
+    <string name="quality_format">%1$dp · %2$dfps</string>
+    <string name="overlay_hint_title">플로팅 메뉴로 어디서나 제어</string>
+    <string name="overlay_hint_body">다른 앱을 쓰는 중에도 일시정지, 캡처, 종료를 바로 할 수 있어요.</string>
+    <string name="overlay_hint_button">권한 허용</string>
+    <string name="recent_title">최근 녹화</string>
+    <string name="tip_consent">녹화할 때마다 Android의 화면 공유 승인이 필요합니다. 다른 앱에서는 알림창 또는 플로팅 메뉴로 종료할 수 있습니다.</string>
+    <string name="tip_privacy">보호된 화면은 검게 표시될 수 있습니다. 비밀번호와 알림 노출에 주의해 주세요.</string>
+
+    <!-- Library -->
+    <string name="library_count">영상 %1$d개</string>
+    <string name="library_empty_title">아직 녹화한 영상이 없습니다</string>
+    <string name="library_empty_body">첫 화면에서 녹화를 시작해 주세요.</string>
+    <string name="library_import">불러오기</string>
+    <string name="library_refresh">목록 새로고침</string>
+    <string name="sheet_play">재생</string>
+    <string name="sheet_trim">영상 앞뒤 자르기</string>
+    <string name="sheet_share">공유</string>
+    <string name="sheet_delete">삭제</string>
+    <string name="share_title">영상 공유</string>
+    <string name="delete_title">영상 삭제</string>
+    <string name="delete_message">이 영상을 삭제하시겠습니까?</string>
+    <string name="deleted">삭제했습니다.</string>
+
+    <!-- Settings -->
+    <string name="settings_quality">화질과 프레임</string>
+    <string name="settings_resolution">해상도</string>
+    <string name="settings_fps">프레임</string>
+    <string name="settings_fps_caption_30">30fps · 안정성 우선</string>
+    <string name="settings_fps_caption_60">60fps · 기기 지원 시</string>
+    <string name="settings_sound">소리</string>
+    <string name="settings_mic">마이크 소리 녹음</string>
+    <string name="settings_mic_caption">내부 소리 녹음은 준비 중입니다.</string>
+    <string name="settings_recording">녹화</string>
+    <string name="settings_countdown">3초 카운트다운</string>
+    <string name="settings_countdown_caption">녹화 전 다른 화면으로 이동할 시간을 줍니다.</string>
+    <string name="settings_permissions">권한</string>
+    <string name="settings_overlay">플로팅 메뉴</string>
+    <string name="settings_notification">알림</string>
+    <string name="perm_granted">허용됨</string>
+    <string name="perm_denied">허용 필요</string>
+    <string name="perm_set">설정</string>
+    <string name="settings_footer">설정은 다음 녹화부터 적용됩니다. 영상은 Movies/BaroRec, 캡처는 Pictures/BaroRec에 저장됩니다. 화면 비율이 바뀌면 현재 녹화를 안전하게 종료합니다.</string>
+    <string name="version_format">버전 %1$s</string>
+
+    <!-- Overlay -->
+    <string name="overlay_countdown_caption">초 후 녹화 시작</string>
+    <string name="overlay_drag">끌어서 메뉴 이동</string>
+    <string name="overlay_collapse">플로팅 메뉴 접기</string>
+    <string name="overlay_expand">플로팅 메뉴 펼치기</string>
+
+    <!-- Notification -->
+    <string name="channel_name">화면 녹화</string>
+    <string name="notif_preparing">녹화 준비 중</string>
+    <string name="notif_countdown">%1$d초 후 녹화 시작</string>
+    <string name="notif_recording">녹화 중</string>
+    <string name="notif_paused">일시정지됨</string>
+    <string name="notif_saving">영상을 저장하는 중…</string>
+    <string name="notif_mic">마이크</string>
+    <string name="notif_silent">소리 없음</string>
+    <string name="cancel">취소</string>
+
+    <!-- Messages -->
+    <string name="msg_saved">갤러리에 저장했습니다.</string>
+    <string name="msg_nothing_saved">녹화가 종료되었습니다. 저장 가능한 영상이 없습니다.</string>
+    <string name="msg_cancelled">녹화를 취소했습니다.</string>
+    <string name="msg_max_size">파일 크기 한도에 도달하여 저장했습니다.</string>
+    <string name="msg_low_space">저장 공간이 부족하여 녹화를 종료했습니다.</string>
+    <string name="msg_record_error">녹화 오류로 종료했습니다.</string>
+    <string name="msg_projection_ended">화면 공유가 종료되어 저장했습니다.</string>
+    <string name="msg_orientation_saved">화면 방향이 변경되어 녹화를 저장했습니다. 다시 녹화를 시작해 주세요.</string>
+    <string name="msg_size_saved">화면 크기가 변경되어 저장했습니다. 다시 녹화를 시작해 주세요.</string>
+    <string name="msg_app_closed">앱이 종료되어 영상을 저장했습니다.</string>
+    <string name="msg_capture_saved">갤러리에 캡처를 저장했습니다.</string>
+    <string name="msg_mic_denied">마이크 권한이 없어 소리 없이 녹화합니다.</string>
+    <string name="err_capture">캡처하지 못했습니다. 다시 눌러 주세요.</string>
+    <string name="err_need_space">저장 공간을 250MB 이상 확보해 주세요.</string>
+    <string name="err_no_consent">화면 공유 승인이 없습니다.</string>
+    <string name="err_start">녹화를 시작하지 못했습니다: %1$s</string>
+    <string name="err_create_file">저장 파일을 만들 수 없습니다.</string>
+    <string name="err_no_player">동영상 재생 앱을 설치해 주세요.</string>
+    <string name="err_open_file">파일을 열 수 없습니다.</string>
+
+    <!-- Trim -->
+    <string name="trim_title">영상 자르기</string>
+    <string name="trim_loading">영상 불러오는 중…</string>
+    <string name="trim_start">시작</string>
+    <string name="trim_end">끝</string>
+    <string name="trim_selected">%1$s 선택</string>
+    <string name="trim_hint">양쪽 손잡이를 움직여 남길 구간을 고르세요. 저장 시 시작점은 다음 키프레임에 맞춰집니다.</string>
+    <string name="trim_save_copy">사본 저장</string>
+    <string name="trim_overwrite">원본 덮어쓰기</string>
+    <string name="trim_overwrite_title">원본 영상 덮어쓰기</string>
+    <string name="trim_overwrite_message">잘라낸 영상으로 원본을 교체합니다. 선택 범위 밖의 영상은 삭제됩니다.</string>
+    <string name="trim_overwrite_confirm">덮어쓰기</string>
+    <string name="trim_saving">잘라낸 영상을 저장합니다.</string>
+    <string name="trim_saved_copy">갤러리에 영상 사본을 저장했습니다.</string>
+    <string name="trim_saved_overwrite">원본 영상을 교체했습니다.</string>
+    <string name="trim_read_only">이 영상은 읽기 전용이라 사본으로 저장할 수 있습니다.</string>
+    <string name="trim_failed">저장하지 못했습니다. 선택 범위, 저장 공간 또는 파일 권한을 확인하세요.</string>
+    <string name="trim_preview_error">영상 미리보기를 열 수 없습니다.</string>
+    <string name="trim_too_short">1초 이상 선택해 주세요.</string>
+</resources>

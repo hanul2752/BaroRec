@@ -1,0 +1,711 @@
+package com.hanul.barorec
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.graphics.Point
+import android.graphics.drawable.Icon
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.Image
+import android.media.ImageReader
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import android.media.MediaRecorder
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.provider.Settings
+import android.view.Display
+import android.widget.Toast
+import com.hanul.barorec.RecorderState.Phase
+import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * 화면 녹화 포그라운드 서비스.
+ * MediaProjection → VirtualDisplay → MediaRecorder(H.264/AAC) → MediaStore(Movies/BaroRec)
+ */
+class RecorderService : Service() {
+
+    companion object {
+        const val ACTION_START = "com.hanul.barorec.action.START"
+        const val ACTION_TOGGLE_PAUSE = "com.hanul.barorec.action.TOGGLE_PAUSE"
+        const val ACTION_STOP = "com.hanul.barorec.action.STOP"
+        const val ACTION_CAPTURE = "com.hanul.barorec.action.CAPTURE"
+        const val ACTION_CANCEL = "com.hanul.barorec.action.CANCEL"
+        const val EXTRA_RESULT_CODE = "result_code"
+        const val EXTRA_DATA = "data"
+
+        private const val CHANNEL_ID = "recording"
+        private const val NOTIFICATION_ID = 17
+        private const val MAX_FILE_BYTES = 3_900L * 1024 * 1024
+        private const val MONITOR_INTERVAL_MS = 3_000L
+
+        fun command(context: Context, action: String) {
+            context.startService(Intent(context, RecorderService::class.java).setAction(action))
+        }
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private lateinit var settings: AppSettings
+    private lateinit var notifications: NotificationManager
+
+    private var projection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var recorder: MediaRecorder? = null
+    private var output: ParcelFileDescriptor? = null
+    private var outputUri: Uri? = null
+    private var overlay: FloatingControls? = null
+
+    private var width = 0
+    private var height = 0
+    private var dpi = 0
+    private var fps = 30
+    private var withMic = false
+    private var recorderStarted = false
+    private var finishing = false
+    private var capturing = false
+    private var landscapeAtStart = false
+    private var firstContentLandscape: Boolean? = null
+
+    // region lifecycle
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = AppSettings.of(this)
+        notifications = getSystemService(NotificationManager::class.java)
+        notifications.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false)
+            }
+        )
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> handleStart(intent)
+            ACTION_TOGGLE_PAUSE -> togglePause()
+            ACTION_STOP -> stopRecording(null)
+            ACTION_CAPTURE -> capture()
+            ACTION_CANCEL -> cancel()
+            else -> if (!RecorderState.isActive) stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        when (RecorderState.phase) {
+            Phase.RECORDING, Phase.PAUSED -> stopRecording(getString(R.string.msg_app_closed))
+            Phase.STARTING, Phase.COUNTDOWN -> cancel()
+            else -> Unit
+        }
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        unregisterDisplayListener()
+        if (!finishing && RecorderState.isActive) {
+            // 비정상 종료: 가능한 만큼 저장하고 정리한다.
+            finishing = true
+            val ok = recorderStarted && runCatching { recorder?.stop() }.isSuccess
+            releaseResources()
+            outputUri?.let { if (ok) Storage.publish(this, it) else Storage.discard(this, it) }
+            RecorderState.update(Phase.IDLE)
+        }
+        overlay?.dismiss()
+        overlay = null
+        worker.shutdown()
+        super.onDestroy()
+    }
+
+    // endregion
+
+    // region start / countdown
+
+    private fun handleStart(intent: Intent) {
+        if (RecorderState.isActive) return
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+        val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent.getParcelableExtra(EXTRA_DATA)
+        }
+
+        finishing = false
+        recorderStarted = false
+        firstContentLandscape = null
+        withMic = settings.mic &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        RecorderState.update(Phase.STARTING)
+
+        if (!enterForeground()) {
+            fail(getString(R.string.err_start, "foreground"))
+            return
+        }
+        if (data == null) {
+            fail(getString(R.string.err_no_consent))
+            return
+        }
+        val mp = runCatching {
+            getSystemService(MediaProjectionManager::class.java).getMediaProjection(resultCode, data)
+        }.getOrNull()
+        if (mp == null) {
+            fail(getString(R.string.err_no_consent))
+            return
+        }
+        projection = mp
+        mp.registerCallback(projectionCallback, main)
+
+        if (Storage.freeBytes() < Storage.MIN_FREE_BYTES) {
+            fail(getString(R.string.err_need_space))
+            return
+        }
+
+        if (Settings.canDrawOverlays(this)) {
+            overlay = runCatching { FloatingControls(this).also { it.show() } }.getOrNull()
+        }
+
+        if (settings.countdown) startCountdown() else beginRecording()
+    }
+
+    private fun enterForeground(): Boolean {
+        fun start(mic: Boolean) {
+            var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (mic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            startForeground(NOTIFICATION_ID, buildNotification(), type)
+        }
+        return try {
+            start(withMic)
+            true
+        } catch (e: Exception) {
+            if (!withMic) return false
+            withMic = false
+            runCatching { start(false) }.isSuccess
+        }
+    }
+
+    private val countdownTick = object : Runnable {
+        override fun run() {
+            if (RecorderState.phase != Phase.COUNTDOWN) return
+            val next = RecorderState.countdown - 1
+            if (next <= 0) {
+                RecorderState.countdown = 0
+                overlay?.hideCountdown()
+                // 카운트다운 숫자가 첫 프레임에 남지 않도록 잠깐 기다린다.
+                main.postDelayed({ if (RecorderState.phase == Phase.COUNTDOWN) beginRecording() }, 120)
+                return
+            }
+            RecorderState.countdown = next
+            overlay?.showCountdown(next)
+            RecorderState.dispatch()
+            updateNotification()
+            main.postDelayed(this, 1000)
+        }
+    }
+
+    private fun startCountdown() {
+        RecorderState.countdown = 3
+        RecorderState.update(Phase.COUNTDOWN)
+        overlay?.showCountdown(3)
+        overlay?.refresh()
+        updateNotification()
+        main.postDelayed(countdownTick, 1000)
+    }
+
+    private fun cancel() {
+        when (RecorderState.phase) {
+            Phase.STARTING, Phase.COUNTDOWN -> {
+                main.removeCallbacks(countdownTick)
+                toast(getString(R.string.msg_cancelled))
+                shutdown()
+            }
+            Phase.RECORDING, Phase.PAUSED -> stopRecording(null)
+            else -> Unit
+        }
+    }
+
+    private fun beginRecording() {
+        val mp = projection ?: return fail(getString(R.string.err_no_consent))
+        computeSize()
+        try {
+            prepareRecorder(withMic)
+        } catch (e: Exception) {
+            releaseRecorder()
+            if (withMic) {
+                withMic = false
+                try {
+                    prepareRecorder(false)
+                } catch (e2: Exception) {
+                    releaseRecorder()
+                    return fail(getString(R.string.err_start, e2.message ?: e2.javaClass.simpleName))
+                }
+            } else {
+                return fail(getString(R.string.err_start, e.message ?: e.javaClass.simpleName))
+            }
+        }
+        val r = recorder ?: return fail(getString(R.string.err_start, "recorder"))
+        try {
+            virtualDisplay = mp.createVirtualDisplay(
+                "BaroRec", width, height, dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                r.surface, null, main,
+            )
+            r.start()
+            recorderStarted = true
+        } catch (e: Exception) {
+            return fail(getString(R.string.err_start, e.message ?: e.javaClass.simpleName))
+        }
+
+        RecorderState.micActive = withMic
+        RecorderState.width = width
+        RecorderState.height = height
+        RecorderState.fps = fps
+        RecorderState.markStarted()
+        RecorderState.update(Phase.RECORDING)
+
+        landscapeAtStart = isLandscape()
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
+        main.postDelayed(monitor, MONITOR_INTERVAL_MS)
+        overlay?.refresh()
+        updateNotification()
+    }
+
+    @Throws(IOException::class)
+    private fun prepareRecorder(mic: Boolean) {
+        if (outputUri == null) {
+            val uri = Storage.createVideo(this, Storage.newVideoName())
+                ?: throw IOException(getString(R.string.err_create_file))
+            outputUri = uri
+            output = contentResolver.openFileDescriptor(uri, "rw")
+                ?: throw IOException(getString(R.string.err_create_file))
+        }
+        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+        recorder = r
+        if (mic) r.setAudioSource(MediaRecorder.AudioSource.MIC)
+        r.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+        r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        r.setOutputFile(output!!.fileDescriptor)
+        r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+        r.setVideoSize(width, height)
+        r.setVideoFrameRate(fps)
+        r.setVideoEncodingBitRate(bitrate())
+        if (mic) {
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioEncodingBitRate(128_000)
+            r.setAudioSamplingRate(44_100)
+            r.setAudioChannels(1)
+        }
+        r.setMaxFileSize(MAX_FILE_BYTES)
+        r.setOnInfoListener { _, what, _ ->
+            if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+                main.post { stopRecording(getString(R.string.msg_max_size)) }
+            }
+        }
+        r.setOnErrorListener { _, _, _ -> main.post { stopRecording(getString(R.string.msg_record_error)) } }
+        r.prepare()
+    }
+
+    private fun bitrate(): Int {
+        val bits = width.toLong() * height * fps * 0.12
+        return bits.toLong().coerceIn(4_000_000L, 24_000_000L).toInt()
+    }
+
+    /** 화면 크기와 설정, 인코더 지원 범위를 바탕으로 녹화 크기를 정한다. */
+    private fun computeSize() {
+        val real = realSize()
+        dpi = resources.displayMetrics.densityDpi
+        fps = settings.fps
+        val target = settings.resolution
+        val shortEdge = min(real.x, real.y)
+        val scale = if (shortEdge > target) target.toFloat() / shortEdge else 1f
+        var w = even(real.x * scale)
+        var h = even(real.y * scale)
+
+        val caps = runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { it.isEncoder && it.supportedTypes.any { t -> t.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) } }
+                .mapNotNull { it.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities }
+        }.getOrDefault(emptyList())
+        fun supported(w: Int, h: Int, f: Int) =
+            caps.isEmpty() || caps.any { it.areSizeAndRateSupported(w, h, f.toDouble()) }
+
+        if (!supported(w, h, fps) && fps > 30 && supported(w, h, 30)) fps = 30
+        if (!supported(w, h, fps)) {
+            val aw = w / 16 * 16
+            val ah = h / 16 * 16
+            if (supported(aw, ah, fps)) { w = aw; h = ah }
+        }
+        var tries = 0
+        while (!supported(w, h, fps) && tries < 8) {
+            w = even(w * 0.85f) / 16 * 16
+            h = even(h * 0.85f) / 16 * 16
+            tries++
+        }
+        width = max(w, 2)
+        height = max(h, 2)
+    }
+
+    private fun even(v: Float): Int = (v.toInt() / 2) * 2
+
+    private fun realSize(): Point {
+        val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val p = Point()
+        @Suppress("DEPRECATION") display.getRealSize(p)
+        return p
+    }
+
+    private fun isLandscape(): Boolean = realSize().let { it.x > it.y }
+
+    // endregion
+
+    // region pause / stop
+
+    fun togglePause() {
+        when (RecorderState.phase) {
+            Phase.RECORDING -> {
+                val r = recorder ?: return
+                if (runCatching { r.pause() }.isFailure) return
+                RecorderState.markPaused()
+                RecorderState.update(Phase.PAUSED)
+            }
+            Phase.PAUSED -> {
+                val r = recorder ?: return
+                if (runCatching { r.resume() }.isFailure) return
+                RecorderState.markResumed()
+                RecorderState.update(Phase.RECORDING)
+            }
+            else -> return
+        }
+        overlay?.refresh()
+        updateNotification()
+    }
+
+    /** 녹화를 마치고 갤러리에 저장한다. [message]가 없으면 기본 저장 안내를 띄운다. */
+    fun stopRecording(message: String?) {
+        if (finishing) return
+        when (RecorderState.phase) {
+            Phase.RECORDING, Phase.PAUSED -> Unit
+            Phase.STARTING, Phase.COUNTDOWN -> return cancel()
+            else -> return
+        }
+        finishing = true
+        main.removeCallbacks(monitor)
+        unregisterDisplayListener()
+        RecorderState.markStopped()
+        RecorderState.update(Phase.SAVING)
+        overlay?.dismiss()
+        overlay = null
+        updateNotification()
+
+        val r = recorder
+        val vd = virtualDisplay
+        val pfd = output
+        val uri = outputUri
+        recorder = null
+        virtualDisplay = null
+        output = null
+        outputUri = null
+
+        worker.execute {
+            val ok = recorderStarted && runCatching { r?.stop() }.isSuccess
+            runCatching { r?.release() }
+            runCatching { vd?.release() }
+            runCatching { pfd?.close() }
+            if (uri != null) {
+                if (ok) Storage.publish(this, uri) else Storage.discard(this, uri)
+            }
+            main.post {
+                releaseProjection()
+                if (ok) {
+                    RecorderState.lastSaved = uri
+                    toast(message ?: getString(R.string.msg_saved))
+                } else {
+                    toast(getString(R.string.msg_nothing_saved))
+                }
+                recorderStarted = false
+                RecorderState.update(Phase.IDLE)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
+    }
+
+    private fun fail(message: String?) {
+        message?.let { toast(it) }
+        shutdown()
+    }
+
+    /** 녹화 전 단계에서 모든 자원을 정리하고 서비스를 끝낸다. */
+    private fun shutdown() {
+        finishing = true
+        main.removeCallbacks(countdownTick)
+        main.removeCallbacks(monitor)
+        unregisterDisplayListener()
+        overlay?.dismiss()
+        overlay = null
+        releaseResources()
+        outputUri?.let { Storage.discard(this, it) }
+        outputUri = null
+        recorderStarted = false
+        RecorderState.update(Phase.IDLE)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun releaseResources() {
+        releaseRecorder()
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
+        runCatching { output?.close() }
+        output = null
+        releaseProjection()
+    }
+
+    private fun releaseRecorder() {
+        runCatching { recorder?.reset() }
+        runCatching { recorder?.release() }
+        recorder = null
+    }
+
+    private fun releaseProjection() {
+        val mp = projection ?: return
+        projection = null
+        runCatching { mp.unregisterCallback(projectionCallback) }
+        runCatching { mp.stop() }
+    }
+
+    // endregion
+
+    // region monitoring
+
+    private val monitor = object : Runnable {
+        override fun run() {
+            if (!RecorderState.isCapturing) return
+            if (Storage.freeBytes() < Storage.MIN_FREE_BYTES) {
+                stopRecording(getString(R.string.msg_low_space))
+                return
+            }
+            main.postDelayed(this, MONITOR_INTERVAL_MS)
+        }
+    }
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY || !RecorderState.isCapturing) return
+            if (isLandscape() != landscapeAtStart) {
+                stopRecording(getString(R.string.msg_orientation_saved))
+            }
+        }
+    }
+
+    private fun unregisterDisplayListener() {
+        runCatching { getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener) }
+    }
+
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            main.post {
+                if (finishing) return@post
+                when (RecorderState.phase) {
+                    Phase.RECORDING, Phase.PAUSED -> stopRecording(getString(R.string.msg_projection_ended))
+                    Phase.STARTING, Phase.COUNTDOWN -> fail(null)
+                    else -> Unit
+                }
+            }
+        }
+
+        override fun onCapturedContentResize(width: Int, height: Int) {
+            if (width <= 0 || height <= 0) return
+            val landscape = width > height
+            val first = firstContentLandscape
+            if (first == null) {
+                firstContentLandscape = landscape
+                return
+            }
+            if (landscape != first) {
+                main.post { if (RecorderState.isCapturing) stopRecording(getString(R.string.msg_size_saved)) }
+            }
+        }
+    }
+
+    // endregion
+
+    // region capture
+
+    /** 녹화 중인 화면을 PNG로 저장한다. 플로팅 메뉴는 잠시 숨긴다. */
+    fun capture() {
+        if (capturing || !RecorderState.isCapturing || virtualDisplay == null) return
+        capturing = true
+        overlay?.setHidden(true)
+        main.postDelayed({ grabFrame() }, 180)
+    }
+
+    private fun grabFrame() {
+        val vd = virtualDisplay
+        if (vd == null) {
+            endCapture(null)
+            return
+        }
+        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        var done = false
+
+        fun restore() {
+            recorder?.let { r -> runCatching { vd.surface = r.surface } }
+            runCatching { reader.close() }
+        }
+
+        val timeout = Runnable {
+            if (done) return@Runnable
+            done = true
+            restore()
+            endCapture(null)
+        }
+
+        reader.setOnImageAvailableListener({ r ->
+            if (done) return@setOnImageAvailableListener
+            val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            done = true
+            main.removeCallbacks(timeout)
+            val bitmap = runCatching { toBitmap(image) }.getOrNull()
+            runCatching { image.close() }
+            restore()
+            endCapture(bitmap)
+        }, main)
+
+        try {
+            vd.surface = reader.surface
+        } catch (e: Exception) {
+            done = true
+            restore()
+            endCapture(null)
+            return
+        }
+        main.postDelayed(timeout, 1500)
+    }
+
+    private fun endCapture(bitmap: Bitmap?) {
+        overlay?.setHidden(false)
+        if (bitmap == null) {
+            capturing = false
+            toast(getString(R.string.err_capture))
+            return
+        }
+        worker.execute {
+            val uri = Storage.saveImage(this, bitmap)
+            bitmap.recycle()
+            main.post {
+                capturing = false
+                toast(getString(if (uri != null) R.string.msg_capture_saved else R.string.err_capture))
+            }
+        }
+    }
+
+    private fun toBitmap(image: Image): Bitmap {
+        val plane = image.planes[0]
+        val pixelStride = plane.pixelStride
+        val rowPadding = plane.rowStride - pixelStride * image.width
+        val padded = Bitmap.createBitmap(image.width + rowPadding / pixelStride, image.height, Bitmap.Config.ARGB_8888)
+        padded.copyPixelsFromBuffer(plane.buffer)
+        if (rowPadding == 0) return padded
+        val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+        padded.recycle()
+        return cropped
+    }
+
+    // endregion
+
+    // region notification
+
+    private fun updateNotification() {
+        if (finishing && RecorderState.phase == Phase.IDLE) return
+        runCatching { notifications.notify(NOTIFICATION_ID, buildNotification()) }
+    }
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_rec)
+            .setColor(getColor(R.color.accent))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_SERVICE)
+        if (Build.VERSION.SDK_INT >= 31) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+
+        val detail = buildString {
+            append(RecorderState.width).append('×').append(RecorderState.height)
+            append(" · ").append(RecorderState.fps).append("fps · ")
+            append(getString(if (RecorderState.micActive) R.string.notif_mic else R.string.notif_silent))
+        }
+
+        when (RecorderState.phase) {
+            Phase.COUNTDOWN -> builder
+                .setContentTitle(getString(R.string.notif_countdown, RecorderState.countdown))
+                .addAction(action(ACTION_CANCEL, R.string.cancel, R.drawable.ic_close))
+            Phase.RECORDING -> builder
+                .setContentTitle(getString(R.string.notif_recording))
+                .setContentText(detail)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setWhen(System.currentTimeMillis() - RecorderState.elapsedMs())
+                .addAction(action(ACTION_TOGGLE_PAUSE, R.string.action_pause, R.drawable.ic_pause))
+                .addAction(action(ACTION_CAPTURE, R.string.action_capture, R.drawable.ic_camera))
+                .addAction(action(ACTION_STOP, R.string.action_stop, R.drawable.ic_stop))
+            Phase.PAUSED -> builder
+                .setContentTitle(getString(R.string.notif_paused) + " · " + Formats.clock(RecorderState.elapsedMs()))
+                .setContentText(detail)
+                .addAction(action(ACTION_TOGGLE_PAUSE, R.string.action_resume, R.drawable.ic_play))
+                .addAction(action(ACTION_CAPTURE, R.string.action_capture, R.drawable.ic_camera))
+                .addAction(action(ACTION_STOP, R.string.action_stop, R.drawable.ic_stop))
+            Phase.SAVING -> builder.setContentTitle(getString(R.string.notif_saving))
+            else -> builder.setContentTitle(getString(R.string.notif_preparing))
+        }
+        return builder.build()
+    }
+
+    private fun action(action: String, label: Int, icon: Int): Notification.Action {
+        val pi = PendingIntent.getService(
+            this, action.hashCode(),
+            Intent(this, RecorderService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return Notification.Action.Builder(Icon.createWithResource(this, icon), getString(label), pi).build()
+    }
+
+    // endregion
+
+    private fun toast(message: String) {
+        Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+    }
+}

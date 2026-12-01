@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/pages"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <include android:id="@+id/page_record" layout="@layout/page_record" />
+        <include android:id="@+id/page_library" layout="@layout/page_library" android:visibility="gone" />
+        <include android:id="@+id/page_settings" layout="@layout/page_settings" android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_nav"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
+
+        <include android:id="@+id/nav_record" layout="@layout/nav_item" />
+        <include android:id="@+id/nav_library" layout="@layout/nav_item" />
+        <include android:id="@+id/nav_settings" layout="@layout/nav_item" />
+    </LinearLayout>
+</LinearLayout>
