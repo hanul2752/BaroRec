@@ -67,6 +67,7 @@
 
     <include android:id="@+id/sheet_play" layout="@layout/sheet_row" />
     <include android:id="@+id/sheet_trim" layout="@layout/sheet_row" />
+    <include android:id="@+id/sheet_compress" layout="@layout/sheet_row" />
     <include android:id="@+id/sheet_share" layout="@layout/sheet_row" />
     <include android:id="@+id/sheet_delete" layout="@layout/sheet_row" />
 </LinearLayout>

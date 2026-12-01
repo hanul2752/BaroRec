@@ -480,6 +480,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             startActivityForResult(TrimActivity.intent(this, video.uri, owned = true), REQ_TRIM)
         }
+        row(R.id.sheet_compress, R.drawable.ic_compress, R.string.sheet_compress) { chooseCompression(video) }
         row(R.id.sheet_share, R.drawable.ic_share, R.string.sheet_share) { share(video) }
         row(R.id.sheet_delete, R.drawable.ic_delete, R.string.sheet_delete, danger = true) { confirmDelete(video) }
         dialog.show()
@@ -494,6 +495,76 @@ class MainActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             toast(getString(R.string.err_no_player))
         }
+    }
+
+    private fun chooseCompression(video: Storage.Video) {
+        if (RecorderState.isActive) {
+            toast(getString(R.string.compress_busy))
+            return
+        }
+        val targets = intArrayOf(720, 480)
+        val labels = arrayOf(getString(R.string.compress_720), getString(R.string.compress_480))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.compress_title)
+            .setItems(labels) { _, which -> compress(video, targets[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+            .tintButtons()
+    }
+
+    /** 사본을 만들어 다시 인코딩한다. 진행률 대화상자에서 취소할 수 있다. */
+    private fun compress(video: Storage.Video, target: Int) {
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent))
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(bar) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.compress_progress, 0))
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton(R.string.cancel) { _, _ -> cancelled.set(true) }
+            .show()
+            .tintButtons()
+
+        val app = applicationContext
+        Thread({
+            val name = video.title + "_small.mp4"
+            val target2 = Storage.createVideo(app, name)
+            var ok = false
+            var newSize = 0L
+            if (target2 != null) {
+                ok = runCatching {
+                    app.contentResolver.openFileDescriptor(target2, "rw")?.use { pfd ->
+                        VideoCompressor(app, video.uri, target, pfd.fileDescriptor,
+                            onProgress = { p -> main.post { if (dialog.isShowing) { bar.progress = p; dialog.setTitle(getString(R.string.compress_progress, p)) } } },
+                            isCancelled = { cancelled.get() },
+                        ).run()
+                    } ?: false
+                }.getOrDefault(false)
+                if (ok) {
+                    Storage.publish(app, target2)
+                    newSize = runCatching {
+                        app.contentResolver.openFileDescriptor(target2, "r")?.use { it.statSize } ?: 0L
+                    }.getOrDefault(0L)
+                } else {
+                    Storage.discard(app, target2)
+                }
+            }
+            main.post {
+                if (dialog.isShowing) dialog.dismiss()
+                when {
+                    cancelled.get() -> toast(getString(R.string.compress_cancelled))
+                    ok -> {
+                        toast(getString(R.string.compress_done, Formats.size(video.size), Formats.size(newSize)))
+                        loadVideos()
+                    }
+                    else -> toast(getString(R.string.compress_failed))
+                }
+            }
+        }, "BaroRec-compress").start()
     }
 
     private fun share(video: Storage.Video) {
