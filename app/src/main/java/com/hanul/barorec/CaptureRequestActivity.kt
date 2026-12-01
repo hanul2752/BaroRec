@@ -65,6 +65,9 @@ class CaptureRequestActivity : Activity() {
         ) {
             needed += Manifest.permission.RECORD_AUDIO
         }
+        if (settings.faceCam && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            needed += Manifest.permission.CAMERA
+        }
         if (needed.isNotEmpty()) {
             requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)
         } else {
@@ -78,6 +81,10 @@ class CaptureRequestActivity : Activity() {
         val micIndex = permissions.indexOf(Manifest.permission.RECORD_AUDIO)
         if (micIndex >= 0 && grantResults.getOrNull(micIndex) != PackageManager.PERMISSION_GRANTED) {
             toast(getString(R.string.msg_mic_denied))
+        }
+        val camIndex = permissions.indexOf(Manifest.permission.CAMERA)
+        if (camIndex >= 0 && grantResults.getOrNull(camIndex) != PackageManager.PERMISSION_GRANTED) {
+            toast(getString(R.string.msg_camera_denied))
         }
         requestCapture()
     }

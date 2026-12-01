@@ -24,6 +24,24 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_INTERNAL_AUDIO, false)
         set(value) = prefs.edit().putBoolean(KEY_INTERNAL_AUDIO, value).apply()
 
+    /** 녹화 중 전면 카메라(페이스캠)를 원형으로 띄운다. */
+    var faceCam: Boolean
+        get() = prefs.getBoolean(KEY_FACECAM, false)
+        set(value) = prefs.edit().putBoolean(KEY_FACECAM, value).apply()
+
+    /** 페이스캠 크기 단계 (0 작게, 1 보통, 2 크게). */
+    var faceCamSize: Int
+        get() = prefs.getInt(KEY_FACECAM_SIZE, 1)
+        set(value) = prefs.edit().putInt(KEY_FACECAM_SIZE, value).apply()
+
+    var faceCamX: Int
+        get() = prefs.getInt(KEY_FACECAM_X, Int.MIN_VALUE)
+        set(value) = prefs.edit().putInt(KEY_FACECAM_X, value).apply()
+
+    var faceCamY: Int
+        get() = prefs.getInt(KEY_FACECAM_Y, Int.MIN_VALUE)
+        set(value) = prefs.edit().putInt(KEY_FACECAM_Y, value).apply()
+
     var countdown: Boolean
         get() = prefs.getBoolean(KEY_COUNTDOWN, true)
         set(value) = prefs.edit().putBoolean(KEY_COUNTDOWN, value).apply()
@@ -63,6 +81,10 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         private const val KEY_FPS = "fps"
         private const val KEY_MIC = "mic"
         private const val KEY_INTERNAL_AUDIO = "internal_audio"
+        private const val KEY_FACECAM = "facecam"
+        private const val KEY_FACECAM_SIZE = "facecam_size"
+        private const val KEY_FACECAM_X = "facecam_x"
+        private const val KEY_FACECAM_Y = "facecam_y"
         private const val KEY_COUNTDOWN = "countdown"
         private const val KEY_ASKED_NOTIFICATION = "asked_notification"
         private const val KEY_OVERLAY_X = "overlay_x"

@@ -82,6 +82,8 @@ class RecorderService : Service() {
     private var output: ParcelFileDescriptor? = null
     private var outputUri: Uri? = null
     private var overlay: FloatingControls? = null
+    private var faceCam: FaceCam? = null
+    private var withFaceCam = false
 
     private var width = 0
     private var height = 0
@@ -163,6 +165,8 @@ class RecorderService : Service() {
         }
         overlay?.dismiss()
         overlay = null
+        faceCam?.dismiss()
+        faceCam = null
         worker.shutdown()
         RecorderState.removeListener(tileRefresher)
         RecordTileService.refresh(this)
@@ -185,6 +189,9 @@ class RecorderService : Service() {
         finishing = false
         recorderStarted = false
         firstContentLandscape = null
+        withFaceCam = settings.faceCam && Settings.canDrawOverlays(this) &&
+            checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            FaceCam.hasFrontCamera(this)
         withInternal = settings.internalAudio &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         withMic = settings.mic &&
@@ -225,6 +232,8 @@ class RecorderService : Service() {
         fun start(mic: Boolean) {
             var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             if (mic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            // 녹화 중(백그라운드) 카메라를 쓰려면 Android 11부터 카메라 유형이 필요하다.
+            if (withFaceCam && Build.VERSION.SDK_INT >= 30) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             startForeground(NOTIFICATION_ID, buildNotification(), type)
         }
         return try {
@@ -386,6 +395,7 @@ class RecorderService : Service() {
         if (timeLimitMs > 0) main.postDelayed(limitCheck, 1_000L)
         autoPaused = false
         if (settings.pauseOnScreenOff) registerScreenReceiver()
+        if (withFaceCam) faceCam = runCatching { FaceCam(this).also { it.show() } }.getOrNull()
         overlay?.refresh()
         updateNotification()
     }
@@ -543,6 +553,8 @@ class RecorderService : Service() {
         RecorderState.update(Phase.SAVING)
         overlay?.dismiss()
         overlay = null
+        faceCam?.dismiss()
+        faceCam = null
         updateNotification()
 
         val r = recorder
@@ -597,6 +609,8 @@ class RecorderService : Service() {
         unregisterScreenReceiver()
         overlay?.dismiss()
         overlay = null
+        faceCam?.dismiss()
+        faceCam = null
         releaseResources()
         outputUri?.let { Storage.discard(this, it) }
         outputUri = null
@@ -876,10 +890,10 @@ class RecorderService : Service() {
     private fun isMostlyBlack(image: Image): Boolean {
         val plane = image.planes[0]
         // 플로팅 메뉴 영역은 화면 좌표 → 녹화 좌표로 바꿔서 제외한다.
-        val exclude = overlay?.screenBounds()?.let { b ->
-            val real = realSize()
-            val sx = image.width.toFloat() / real.x
-            val sy = image.height.toFloat() / real.y
+        val real = realSize()
+        val sx = image.width.toFloat() / real.x
+        val sy = image.height.toFloat() / real.y
+        val exclude = listOfNotNull(overlay?.screenBounds(), faceCam?.screenBounds()).map { b ->
             android.graphics.Rect((b.left * sx).toInt(), (b.top * sy).toInt(), (b.right * sx).toInt() + 1, (b.bottom * sy).toInt() + 1)
         }
         return BlackFrame.ratio(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, exclude) >= BLACK_RATIO

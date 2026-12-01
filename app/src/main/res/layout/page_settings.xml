@@ -287,6 +287,53 @@
                     android:layout_marginEnd="18dp"
                     android:background="@color/stroke" />
                 <LinearLayout
+                    android:id="@+id/row_facecam"
+                    style="@style/SettingRow"
+                    android:background="@drawable/bg_ripple_rect">
+
+                    <ImageView
+                        style="@style/RowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_facecam" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_facecam"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/caption_facecam"
+                            style="@style/Text.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/settings_facecam_caption"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/switch_facecam"
+                        style="@style/Switch.BaroRec"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:clickable="false"
+                        android:focusable="false" />
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="18dp"
+                    android:layout_marginEnd="18dp"
+                    android:background="@color/stroke" />
+                <LinearLayout
                     android:id="@+id/row_time_limit"
                     style="@style/SettingRow"
                     android:background="@drawable/bg_ripple_rect">

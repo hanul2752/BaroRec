@@ -37,6 +37,7 @@ class MainActivity : Activity() {
         const val REQ_DELETE = 4
         const val REQ_TRIM = 5
         const val REQ_NOTIFICATION = 6
+        const val REQ_CAMERA = 7
         const val STATE_TAB = "tab"
 
         const val TAB_RECORD = 0
@@ -331,6 +332,16 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
             REQ_NOTIFICATION -> renderSettings()
+            REQ_CAMERA -> {
+                if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+                    settings.faceCam = false
+                    toast(getString(R.string.msg_camera_denied))
+                } else if (!Settings.canDrawOverlays(this)) {
+                    toast(getString(R.string.settings_facecam_need_overlay))
+                    openOverlaySettings()
+                }
+                renderSettings()
+            }
         }
     }
 
@@ -557,6 +568,7 @@ class MainActivity : Activity() {
             settings.mic = !settings.mic
             renderSettings()
         }
+        findViewById<View>(R.id.row_facecam).setOnClickListener { toggleFaceCam() }
         findViewById<View>(R.id.row_internal).setOnClickListener {
             settings.internalAudio = !settings.internalAudio
             renderSettings()
@@ -598,6 +610,11 @@ class MainActivity : Activity() {
             if (fps == 60) R.string.settings_fps_caption_60 else R.string.settings_fps_caption_30)
         findViewById<Switch>(R.id.switch_mic).isChecked = settings.mic
         findViewById<Switch>(R.id.switch_internal).isChecked = settings.internalAudio
+        findViewById<Switch>(R.id.switch_facecam).isChecked = settings.faceCam
+        findViewById<TextView>(R.id.caption_facecam).setText(when {
+            settings.faceCam && !Settings.canDrawOverlays(this) -> R.string.settings_facecam_need_overlay
+            else -> R.string.settings_facecam_caption
+        })
         findViewById<Switch>(R.id.switch_countdown).isChecked = settings.countdown
         findViewById<Switch>(R.id.switch_screen_off).isChecked = settings.pauseOnScreenOff
         val limit = settings.timeLimitMinutes
@@ -611,6 +628,27 @@ class MainActivity : Activity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         renderPermission(R.id.state_notification, R.id.button_notification, notificationsGranted)
         renderChips()
+    }
+
+    /** 페이스캠 켜기/끄기. 켤 때 전면 카메라, 카메라 권한, 플로팅 권한을 확인한다. */
+    private fun toggleFaceCam() {
+        if (settings.faceCam) {
+            settings.faceCam = false
+            renderSettings()
+            return
+        }
+        if (!FaceCam.hasFrontCamera(this)) {
+            toast(getString(R.string.settings_facecam_no_camera))
+            return
+        }
+        settings.faceCam = true
+        renderSettings()
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+        } else if (!Settings.canDrawOverlays(this)) {
+            toast(getString(R.string.settings_facecam_need_overlay))
+            openOverlaySettings()
+        }
     }
 
     private fun chooseTimeLimit() {

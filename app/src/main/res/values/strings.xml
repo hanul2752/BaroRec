@@ -72,6 +72,10 @@
     <string name="settings_time_limit_choice">%1$d분</string>
     <string name="settings_screen_off">화면 꺼지면 일시정지</string>
     <string name="settings_screen_off_caption">잠금을 해제하면 이어서 녹화합니다.</string>
+    <string name="settings_facecam">페이스캠</string>
+    <string name="settings_facecam_caption">녹화 중 전면 카메라를 원형으로 띄웁니다. 끌어서 옮기고, 두 번 탭하면 크기가 바뀝니다.</string>
+    <string name="settings_facecam_need_overlay">플로팅 메뉴 권한이 있어야 사용할 수 있습니다.</string>
+    <string name="settings_facecam_no_camera">이 기기에는 전면 카메라가 없습니다.</string>
     <string name="settings_permissions">권한</string>
     <string name="settings_overlay">플로팅 메뉴</string>
     <string name="settings_notification">알림</string>
@@ -118,6 +122,10 @@
     <string name="msg_time_limit">설정한 녹화 시간(%1$d분)이 지나 저장했습니다.</string>
     <string name="msg_screen_on_resumed">녹화를 다시 시작했습니다.</string>
     <string name="msg_mic_denied">마이크(녹음) 권한이 없어 소리 없이 녹화합니다.</string>
+    <string name="msg_camera_denied">카메라 권한이 없어 페이스캠 없이 녹화합니다.</string>
+    <string name="facecam_description">페이스캠</string>
+    <string name="facecam_hidden">이번 녹화에서 페이스캠을 숨겼습니다.</string>
+    <string name="facecam_unavailable">카메라를 사용할 수 없어 페이스캠을 닫았습니다.</string>
     <string name="msg_internal_failed">내부 소리 녹음을 시작하지 못해 기존 방식으로 녹화합니다.</string>
     <string name="err_capture">캡처하지 못했습니다. 다시 눌러 주세요.</string>
     <string name="err_need_space">저장 공간을 250MB 이상 확보해 주세요.</string>
@@ -165,6 +173,8 @@
     <string name="help_trim_body">내 영상에서 영상을 고르고 \'영상 앞뒤 자르기\'를 누르세요. 다른 앱의 영상은 \'불러오기\'로 가져와 사본으로 저장할 수 있습니다.</string>
     <string name="help_tile_title">빠른 설정 타일</string>
     <string name="help_tile_body">알림창을 내려 연필(편집) 버튼을 누르고 \'화면 녹화\' 타일을 추가하세요. 앱을 열지 않고 타일로 녹화를 시작하고 끝낼 수 있습니다.</string>
+    <string name="help_facecam_title">페이스캠</string>
+    <string name="help_facecam_body">설정에서 페이스캠을 켜면 녹화하는 동안 전면 카메라가 원형으로 떠서 함께 녹화됩니다. 끌어서 옮기고, 두 번 탭하면 크기가 바뀌며, 길게 누르면 이번 녹화에서 숨깁니다.</string>
     <string name="help_storage_title">저장 위치</string>
     <string name="help_storage_body">영상은 Movies/BaroRec, 캡처는 Pictures/BaroRec 폴더에 저장되어 갤러리에서도 볼 수 있습니다.</string>
     <string name="help_black_title">화면이 검게 녹화돼요</string>
