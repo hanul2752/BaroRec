@@ -58,6 +58,10 @@ class RecorderService : Service() {
         private const val NOTIFICATION_ID = 17
         private const val MAX_FILE_BYTES = 3_900L * 1024 * 1024
         private const val MONITOR_INTERVAL_MS = 3_000L
+        private const val SECURE_CHECK_INTERVAL_MS = 2_500L
+        private const val SECURE_STREAK = 3
+        private const val SECURE_NOTICE_GAP_MS = 60_000L
+        private const val BLACK_RATIO = 0.97
 
         fun command(context: Context, action: String) {
             context.startService(Intent(context, RecorderService::class.java).setAction(action))
@@ -86,6 +90,12 @@ class RecorderService : Service() {
     private var capturing = false
     private var landscapeAtStart = false
     private var firstContentLandscape: Boolean? = null
+
+    // 보호된 화면(검은 화면) 감지
+    private var sampling = false
+    private var blackStreak = 0
+    private var secureDetected = false
+    private var lastSecureNoticeAt = 0L
 
     // region lifecycle
 
@@ -288,6 +298,10 @@ class RecorderService : Service() {
         landscapeAtStart = isLandscape()
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
         main.postDelayed(monitor, MONITOR_INTERVAL_MS)
+        blackStreak = 0
+        secureDetected = false
+        lastSecureNoticeAt = 0L
+        main.postDelayed(secureCheck, SECURE_CHECK_INTERVAL_MS)
         overlay?.refresh()
         updateNotification()
     }
@@ -395,6 +409,9 @@ class RecorderService : Service() {
                 if (runCatching { r.resume() }.isFailure) return
                 RecorderState.markResumed()
                 RecorderState.update(Phase.RECORDING)
+                blackStreak = 0
+                main.removeCallbacks(secureCheck)
+                main.postDelayed(secureCheck, SECURE_CHECK_INTERVAL_MS)
             }
             else -> return
         }
@@ -412,6 +429,7 @@ class RecorderService : Service() {
         }
         finishing = true
         main.removeCallbacks(monitor)
+        main.removeCallbacks(secureCheck)
         unregisterDisplayListener()
         RecorderState.markStopped()
         RecorderState.update(Phase.SAVING)
@@ -462,6 +480,7 @@ class RecorderService : Service() {
         finishing = true
         main.removeCallbacks(countdownTick)
         main.removeCallbacks(monitor)
+        main.removeCallbacks(secureCheck)
         unregisterDisplayListener()
         overlay?.dismiss()
         overlay = null
@@ -558,7 +577,7 @@ class RecorderService : Service() {
 
     /** 녹화 중인 화면을 PNG로 저장한다. 플로팅 메뉴는 잠시 숨긴다. */
     fun capture() {
-        if (capturing || !RecorderState.isCapturing || virtualDisplay == null) return
+        if (capturing || sampling || !RecorderState.isCapturing || virtualDisplay == null) return
         capturing = true
         overlay?.setHidden(true)
         main.postDelayed({ grabFrame() }, 180)
@@ -638,6 +657,84 @@ class RecorderService : Service() {
 
     // endregion
 
+    // region secure content notice
+
+    /**
+     * 화면이 계속 새까맣게 녹화되면(녹화 방지·보호된 화면) 안내한다.
+     * 아주 잠깐 화면 출력을 ImageReader로 돌려 한 프레임을 살펴본 뒤 바로 녹화로 되돌린다.
+     */
+    private val secureCheck = object : Runnable {
+        override fun run() {
+            if (RecorderState.phase != Phase.RECORDING || finishing) return
+            if (!capturing && !sampling) sampleFrame()
+            main.postDelayed(this, SECURE_CHECK_INTERVAL_MS)
+        }
+    }
+
+    private fun sampleFrame() {
+        val vd = virtualDisplay ?: return
+        val reader = runCatching { ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2) }.getOrNull() ?: return
+        sampling = true
+        var done = false
+
+        fun finish(black: Boolean?) {
+            if (done) return
+            done = true
+            recorder?.let { r -> runCatching { vd.surface = r.surface } }
+            runCatching { reader.close() }
+            sampling = false
+            if (black != null) onSample(black)
+        }
+
+        val timeout = Runnable { finish(null) } // 화면 변화가 없으면 판단하지 않는다.
+        reader.setOnImageAvailableListener({ r ->
+            val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            val black = runCatching { isMostlyBlack(image) }.getOrNull()
+            runCatching { image.close() }
+            main.removeCallbacks(timeout)
+            finish(black)
+        }, main)
+        if (runCatching { vd.surface = reader.surface }.isFailure) {
+            finish(null)
+            return
+        }
+        main.postDelayed(timeout, 400)
+    }
+
+    private fun isMostlyBlack(image: Image): Boolean {
+        val plane = image.planes[0]
+        // 플로팅 메뉴 영역은 화면 좌표 → 녹화 좌표로 바꿔서 제외한다.
+        val exclude = overlay?.screenBounds()?.let { b ->
+            val real = realSize()
+            val sx = image.width.toFloat() / real.x
+            val sy = image.height.toFloat() / real.y
+            android.graphics.Rect((b.left * sx).toInt(), (b.top * sy).toInt(), (b.right * sx).toInt() + 1, (b.bottom * sy).toInt() + 1)
+        }
+        return BlackFrame.ratio(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, exclude) >= BLACK_RATIO
+    }
+
+    private fun onSample(black: Boolean) {
+        if (!black) {
+            blackStreak = 0
+            if (secureDetected) {
+                secureDetected = false
+                updateNotification()
+            }
+            return
+        }
+        blackStreak++
+        if (blackStreak < SECURE_STREAK || secureDetected) return
+        secureDetected = true
+        updateNotification()
+        val now = System.currentTimeMillis()
+        if (now - lastSecureNoticeAt >= SECURE_NOTICE_GAP_MS) {
+            lastSecureNoticeAt = now
+            Toast.makeText(applicationContext, R.string.msg_secure_detected, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // endregion
+
     // region notification
 
     private fun updateNotification() {
@@ -663,11 +760,12 @@ class RecorderService : Service() {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
 
-        val detail = buildString {
+        val detailBase = buildString {
             append(RecorderState.width).append('×').append(RecorderState.height)
             append(" · ").append(RecorderState.fps).append("fps · ")
             append(getString(if (RecorderState.micActive) R.string.notif_mic else R.string.notif_silent))
         }
+        val detail = if (secureDetected) getString(R.string.notif_secure) + " · " + detailBase else detailBase
 
         when (RecorderState.phase) {
             Phase.COUNTDOWN -> builder

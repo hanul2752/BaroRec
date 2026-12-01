@@ -221,6 +221,12 @@ class FloatingControls(private val service: RecorderService) {
         shown = false
     }
 
+    /** 화면에 보이는 메뉴 영역 (화면 좌표). 보이지 않으면 null. */
+    fun screenBounds(): android.graphics.Rect? {
+        if (!shown || root.visibility != View.VISIBLE || root.width == 0) return null
+        return android.graphics.Rect(params.x, params.y, params.x + root.width, params.y + root.height)
+    }
+
     fun setHidden(hidden: Boolean) {
         root.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
     }

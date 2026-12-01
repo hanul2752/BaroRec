@@ -11,8 +11,8 @@ android {
         applicationId = "com.hanul.barorec"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2.0"
     }
 
     // 릴리스 서명: 환경 변수로 키를 받는다 (GitHub Actions 시크릿 또는 로컬 환경 변수).
