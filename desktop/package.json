@@ -54,6 +54,7 @@
       "perMachine": false,
       "shortcutName": "바로녹화",
       "uninstallDisplayName": "바로녹화"
-    }
+    },
+    "npmRebuild": false
   }
 }
