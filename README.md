@@ -31,3 +31,28 @@
    릴리스 본문은 앱에 "변경 사항"으로 표시됩니다.
 4. 저장소가 **공개** 상태여야 앱이 릴리스를 읽을 수 있습니다.
    비공개로 유지하려면 APK 배포용 공개 저장소를 따로 만들고 `Updater.REPOSITORY`를 바꾸세요.
+
+## 자동 릴리스 설정 (GitHub Actions)
+`v1.2.0` 같은 태그를 push하면 `.github/workflows/release.yml`이 서명된 APK를 빌드해 Release에 올립니다.
+
+1. 저장소 Settings → Secrets and variables → Actions → New repository secret에서 아래 4개를 추가합니다.
+
+   | 이름 | 값 |
+   |---|---|
+   | `BAROREC_KEYSTORE_BASE64` | `base64 -w0 barorec-signing.jks` 출력 (macOS: `base64 -i barorec-signing.jks`) |
+   | `BAROREC_KEYSTORE_PASSWORD` | 키스토어 비밀번호 |
+   | `BAROREC_KEY_ALIAS` | 키 별칭 |
+   | `BAROREC_KEY_PASSWORD` | 키 비밀번호 |
+
+2. 새 버전 배포:
+   ```bash
+   # app/build.gradle.kts 에서 versionCode +1, versionName = "1.2.0"
+   git commit -am "Release 1.2.0"
+   git tag -a v1.2.0 -m "• 변경 사항 1
+   • 변경 사항 2"
+   git push && git push origin v1.2.0
+   ```
+   태그 메시지가 릴리스 노트가 되고, 앱 도움말 화면의 "변경 사항"에 표시됩니다.
+   태그와 `versionName`이 다르면 빌드가 멈춥니다.
+
+Actions 탭에서 Release 워크플로를 수동 실행하면 디버그 APK 빌드만 확인할 수 있습니다.
