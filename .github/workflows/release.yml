@@ -1,15 +1,22 @@
 name: Release
 
-# v1.21.0 같은 태그를 push하면 서명된 APK를 빌드해 GitHub Release에 올린다.
-# 수동 실행(workflow_dispatch)은 서명하지 않은 릴리스 APK를 아티팩트로 남긴다.
+# 기본 브랜치에 push될 때 versionName이 아직 릴리스되지 않은 버전이면
+# 서명된 APK를 빌드해 태그 v<versionName>과 GitHub Release를 자동으로 만든다.
+# 이미 릴리스된 버전이거나 다른 브랜치면 빌드만 확인한다.
+# v1.2.3 태그를 직접 push해도 같은 방식으로 릴리스한다.
+# 릴리스 노트는 RELEASE_NOTES.md 내용을 쓴다 (앱 도움말의 '변경 사항'에 표시).
 on:
   push:
-    tags:
-      - "v*"
+    branches: ["**"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -26,22 +33,34 @@ jobs:
       - name: Gradle 실행 권한
         run: chmod +x gradlew
 
-      - name: 태그와 versionName 일치 확인
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: 버전 확인
+        id: ver
         run: |
           NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          TAG="${GITHUB_REF_NAME#v}"
           if ! [[ "$NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::versionName($NAME)은 주.부.수 세 숫자 형식이어야 합니다 (예: 1.21.0)."
+            echo "::error::versionName($NAME)은 주.부.수 세 숫자 형식이어야 합니다 (예: 1.24.1)."
             exit 1
           fi
-          if [ "$NAME" != "$TAG" ]; then
-            echo "::error::태그($GITHUB_REF_NAME)와 versionName($NAME)이 다릅니다. build.gradle.kts의 versionName을 맞춰 주세요."
-            exit 1
+          MODE=build
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            if [ "${GITHUB_REF_NAME#v}" != "$NAME" ]; then
+              echo "::error::태그($GITHUB_REF_NAME)와 versionName($NAME)이 다릅니다."
+              exit 1
+            fi
+            MODE=release
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "${{ github.event.repository.default_branch }}" ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$NAME" >/dev/null; then
+              echo "v$NAME 은 이미 릴리스되어 있어 빌드만 확인합니다."
+            else
+              MODE=release
+            fi
           fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "버전 $NAME, 모드 $MODE"
 
       - name: 서명 키 준비
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.ver.outputs.mode == 'release'
         env:
           KEYSTORE_BASE64: ${{ secrets.BAROREC_KEYSTORE_BASE64 }}
         run: |
@@ -52,8 +71,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "BAROREC_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: 릴리스 APK 빌드
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: APK 빌드
         env:
           BAROREC_KEYSTORE_PASSWORD: ${{ secrets.BAROREC_KEYSTORE_PASSWORD }}
           BAROREC_KEY_ALIAS: ${{ secrets.BAROREC_KEY_ALIAS }}
@@ -61,24 +79,20 @@ jobs:
         run: ./gradlew --no-daemon assembleRelease
 
       - name: GitHub Release 생성
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.ver.outputs.mode == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.ver.outputs.name }}
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK" || { echo "::error::서명된 APK가 없습니다. 서명 시크릿을 확인하세요."; exit 1; }
-          OUT="BaroRec-${GITHUB_REF_NAME}.apk"
+          OUT="BaroRec-v$NAME.apk"
           cp "$APK" "$OUT"
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
-          gh release create "$GITHUB_REF_NAME" "$OUT" --title "바로녹화 ${GITHUB_REF_NAME}" --notes "${NOTES:-새 버전}"
-
-      - name: 릴리스 빌드 확인 (수동 실행, 서명 없음)
-        if: github.event_name == 'workflow_dispatch'
-        run: ./gradlew --no-daemon assembleRelease
+          if [ -s RELEASE_NOTES.md ]; then cp RELEASE_NOTES.md "$RUNNER_TEMP/notes.md"; else echo "새 버전" > "$RUNNER_TEMP/notes.md"; fi
+          gh release create "v$NAME" "$OUT" --title "바로녹화 v$NAME" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: BaroRec-release-unsigned
+          name: BaroRec-release
           path: app/build/outputs/apk/release/*.apk

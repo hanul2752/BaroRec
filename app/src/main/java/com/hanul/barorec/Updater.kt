@@ -207,6 +207,8 @@ object Updater {
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
     }
 
+    private class HttpStatusException(val code: Int) : Exception("HTTP $code")
+
     private fun open(url: String): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
@@ -215,14 +217,28 @@ object Updater {
         conn.setRequestProperty("User-Agent", "BaroRec-Android")
         conn.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream")
         val code = conn.responseCode
-        if (code !in 200..299) throw IllegalStateException("HTTP $code")
+        if (code !in 200..299) {
+            conn.disconnect()
+            throw HttpStatusException(code)
+        }
         return conn
     }
 
+    /** 최신 릴리스. 아직 배포된 릴리스가 없으면(404) null = 최신 버전으로 본다. */
     private fun fetchLatest(): Release? {
-        val conn = open("https://api.github.com/repos/$REPOSITORY/releases/latest")
+        val conn = try {
+            open("https://api.github.com/repos/$REPOSITORY/releases/latest")
+        } catch (e: HttpStatusException) {
+            if (e.code == 404) return null
+            throw e
+        }
         val text = conn.inputStream.bufferedReader().use { it.readText() }
         conn.disconnect()
+        return parseRelease(text)
+    }
+
+    /** GitHub 릴리스 JSON에서 버전, 노트, APK 주소를 읽는다. APK가 없으면 null. */
+    fun parseRelease(text: String): Release? {
         val json = JSONObject(text)
         val tag = json.optString("tag_name").trim()
         if (tag.isEmpty()) return null
