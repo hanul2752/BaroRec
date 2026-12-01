@@ -1,6 +1,6 @@
 name: Release
 
-# v1.2.0 같은 태그를 push하면 서명된 APK를 빌드해 GitHub Release에 올린다.
+# v1.21 같은 태그를 push하면 서명된 APK를 빌드해 GitHub Release에 올린다.
 # 수동 실행(workflow_dispatch)은 서명하지 않은 릴리스 APK를 아티팩트로 남긴다.
 on:
   push:
@@ -31,6 +31,10 @@ jobs:
         run: |
           NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           TAG="${GITHUB_REF_NAME#v}"
+          if ! [[ "$NAME" =~ ^[0-9]+\.[0-9]{2}$ ]]; then
+            echo "::error::versionName($NAME)은 소수점 아래 두 자리 형식이어야 합니다 (예: 1.21)."
+            exit 1
+          fi
           if [ "$NAME" != "$TAG" ]; then
             echo "::error::태그($GITHUB_REF_NAME)와 versionName($NAME)이 다릅니다. build.gradle.kts의 versionName을 맞춰 주세요."
             exit 1
