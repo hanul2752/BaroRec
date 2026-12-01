@@ -22,6 +22,11 @@
     <string name="action_resume">다시 시작</string>
     <string name="action_capture">캡처</string>
     <string name="action_stop">종료 · 저장</string>
+    <string name="action_draw">화면에 그리기</string>
+    <string name="draw_color">펜 색 %1$d</string>
+    <string name="draw_undo">되돌리기</string>
+    <string name="draw_clear">모두 지우기</string>
+    <string name="draw_done">그리기 끝내기</string>
     <string name="chip_mic_on">마이크</string>
     <string name="chip_mic_off">소리 없음</string>
     <string name="chip_internal">내부 소리</string>
@@ -177,6 +182,8 @@
     <string name="help_tile_body">알림창을 내려 연필(편집) 버튼을 누르고 \'화면 녹화\' 타일을 추가하세요. 앱을 열지 않고 타일로 녹화를 시작하고 끝낼 수 있습니다.</string>
     <string name="help_facecam_title">페이스캠</string>
     <string name="help_facecam_body">설정에서 페이스캠을 켜면 녹화하는 동안 전면 카메라가 원형으로 떠서 함께 녹화됩니다. 끌어서 옮기고, 두 번 탭하면 크기가 바뀌며, 길게 누르면 이번 녹화에서 숨깁니다.</string>
+    <string name="help_draw_title">화면에 그리기</string>
+    <string name="help_draw_body">녹화 중 플로팅 메뉴의 펜 버튼을 누르면 화면에 그릴 수 있고, 그린 내용도 함께 녹화됩니다. 위쪽 도구 막대에서 색을 바꾸고, 되돌리거나 모두 지울 수 있습니다. 체크 버튼을 누르면 그림이 지워지고 그리기가 끝납니다.</string>
     <string name="help_storage_title">저장 위치</string>
     <string name="help_storage_body">영상은 Movies/BaroRec, 캡처는 Pictures/BaroRec 폴더에 저장되어 갤러리에서도 볼 수 있습니다.</string>
     <string name="help_black_title">화면이 검게 녹화돼요</string>

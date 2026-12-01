@@ -83,6 +83,7 @@ class RecorderService : Service() {
     private var outputUri: Uri? = null
     private var overlay: FloatingControls? = null
     private var faceCam: FaceCam? = null
+    private var drawing: DrawingOverlay? = null
     private var withFaceCam = false
 
     private var width = 0
@@ -167,6 +168,8 @@ class RecorderService : Service() {
         overlay = null
         faceCam?.dismiss()
         faceCam = null
+        drawing?.dismiss()
+        drawing = null
         worker.shutdown()
         RecorderState.removeListener(tileRefresher)
         RecordTileService.refresh(this)
@@ -551,6 +554,8 @@ class RecorderService : Service() {
         unregisterScreenReceiver()
         RecorderState.markStopped()
         RecorderState.update(Phase.SAVING)
+        drawing?.dismiss()
+        drawing = null
         overlay?.dismiss()
         overlay = null
         faceCam?.dismiss()
@@ -607,6 +612,8 @@ class RecorderService : Service() {
         main.removeCallbacks(limitCheck)
         unregisterDisplayListener()
         unregisterScreenReceiver()
+        drawing?.dismiss()
+        drawing = null
         overlay?.dismiss()
         overlay = null
         faceCam?.dismiss()
@@ -758,6 +765,30 @@ class RecorderService : Service() {
                 }
             }
         }
+    }
+
+    // endregion
+
+    // region drawing
+
+    /** 화면에 그리기 시작: 플로팅 메뉴를 숨기고 그리기 판과 도구 막대를 띄운다. */
+    fun startDrawing() {
+        if (!RecorderState.isCapturing || drawing?.isShown == true) return
+        val d = DrawingOverlay(this) { stopDrawing() }
+        try {
+            d.show()
+        } catch (e: Exception) {
+            d.dismiss()
+            return
+        }
+        drawing = d
+        overlay?.setHidden(true)
+    }
+
+    fun stopDrawing() {
+        drawing?.dismiss()
+        drawing = null
+        overlay?.setHidden(false)
     }
 
     // endregion

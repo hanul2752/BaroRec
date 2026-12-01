@@ -165,6 +165,7 @@ class FloatingControls(private val service: RecorderService) {
         pauseButton = iconButton(R.drawable.ic_pause, R.string.action_pause, surface) { service.togglePause() }
         panel.addView(pauseButton)
         panel.addView(iconButton(R.drawable.ic_camera, R.string.action_capture, surface) { service.capture() })
+        panel.addView(iconButton(R.drawable.ic_pen, R.string.action_draw, surface) { service.startDrawing() })
         panel.addView(iconButton(R.drawable.ic_stop, R.string.action_stop, colorAccent) { service.stopRecording(null) })
         panel.addView(iconButton(R.drawable.ic_minimize, R.string.overlay_collapse, 0x00000000) { setCollapsed(true) }.apply {
             imageTintList = ColorStateList.valueOf(colorText3)
@@ -240,8 +241,8 @@ class FloatingControls(private val service: RecorderService) {
         (dot.background as GradientDrawable).setColor(stateColor)
         bubbleRing.setStroke(dp(2.5f), stateColor)
         val enabled = RecorderState.isCapturing
-        // 일시정지·캡처는 녹화 중에만, 종료(취소)는 항상 누를 수 있다.
-        for (i in 1..2) {
+        // 일시정지·캡처·그리기는 녹화 중에만, 종료(취소)는 항상 누를 수 있다.
+        for (i in 1..3) {
             panel.getChildAt(i).isEnabled = enabled
             panel.getChildAt(i).alpha = if (enabled) 1f else 0.4f
         }
