@@ -1,0 +1,81 @@
+name: Release
+
+# v1.2.0 같은 태그를 push하면 서명된 APK를 빌드해 GitHub Release에 올린다.
+# 수동 실행(workflow_dispatch)은 빌드만 확인하고 디버그 APK를 아티팩트로 남긴다.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Gradle 실행 권한
+        run: chmod +x gradlew
+
+      - name: 태그와 versionName 일치 확인
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$NAME" != "$TAG" ]; then
+            echo "::error::태그($GITHUB_REF_NAME)와 versionName($NAME)이 다릅니다. build.gradle.kts의 versionName을 맞춰 주세요."
+            exit 1
+          fi
+
+      - name: 서명 키 준비
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BAROREC_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::BAROREC_KEYSTORE_BASE64 시크릿이 없습니다. README의 '자동 릴리스 설정'을 확인하세요."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "BAROREC_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: 릴리스 APK 빌드
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          BAROREC_KEYSTORE_PASSWORD: ${{ secrets.BAROREC_KEYSTORE_PASSWORD }}
+          BAROREC_KEY_ALIAS: ${{ secrets.BAROREC_KEY_ALIAS }}
+          BAROREC_KEY_PASSWORD: ${{ secrets.BAROREC_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: GitHub Release 생성
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "::error::서명된 APK가 없습니다. 서명 시크릿을 확인하세요."; exit 1; }
+          OUT="BaroRec-${GITHUB_REF_NAME}.apk"
+          cp "$APK" "$OUT"
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")
+          gh release create "$GITHUB_REF_NAME" "$OUT" --title "바로녹화 ${GITHUB_REF_NAME}" --notes "${NOTES:-새 버전}"
+
+      - name: 디버그 빌드 (수동 실행)
+        if: github.event_name == 'workflow_dispatch'
+        run: ./gradlew --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: BaroRec-debug
+          path: app/build/outputs/apk/debug/*.apk
