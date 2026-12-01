@@ -23,6 +23,16 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_COUNTDOWN, true)
         set(value) = prefs.edit().putBoolean(KEY_COUNTDOWN, value).apply()
 
+    /** 녹화 시간 제한(분). 0이면 제한 없음. */
+    var timeLimitMinutes: Int
+        get() = prefs.getInt(KEY_TIME_LIMIT, 0).let { if (it in TIME_LIMIT_CHOICES) it else 0 }
+        set(value) = prefs.edit().putInt(KEY_TIME_LIMIT, value).apply()
+
+    /** 화면이 꺼지면 녹화를 일시정지하고, 잠금 해제 후 이어서 녹화한다. */
+    var pauseOnScreenOff: Boolean
+        get() = prefs.getBoolean(KEY_PAUSE_SCREEN_OFF, true)
+        set(value) = prefs.edit().putBoolean(KEY_PAUSE_SCREEN_OFF, value).apply()
+
     var askedNotification: Boolean
         get() = prefs.getBoolean(KEY_ASKED_NOTIFICATION, false)
         set(value) = prefs.edit().putBoolean(KEY_ASKED_NOTIFICATION, value).apply()
@@ -40,7 +50,11 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         set(value) = prefs.edit().putBoolean(KEY_OVERLAY_COLLAPSED, value).apply()
 
     companion object {
+        val TIME_LIMIT_CHOICES = intArrayOf(0, 5, 10, 30, 60)
+
         private const val KEY_RESOLUTION = "resolution"
+        private const val KEY_TIME_LIMIT = "time_limit_minutes"
+        private const val KEY_PAUSE_SCREEN_OFF = "pause_on_screen_off"
         private const val KEY_FPS = "fps"
         private const val KEY_MIC = "mic"
         private const val KEY_COUNTDOWN = "countdown"

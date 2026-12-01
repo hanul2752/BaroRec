@@ -234,6 +234,99 @@
                         android:clickable="false"
                         android:focusable="false" />
                 </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="18dp"
+                    android:layout_marginEnd="18dp"
+                    android:background="@color/stroke" />
+                <LinearLayout
+                    android:id="@+id/row_time_limit"
+                    style="@style/SettingRow"
+                    android:background="@drawable/bg_ripple_rect">
+
+                    <ImageView
+                        style="@style/RowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_hourglass" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_time_limit"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/caption_time_limit"
+                            style="@style/Text.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/value_time_limit"
+                        style="@style/Button.Small"
+                        android:drawableEnd="@drawable/ic_chevron_small"
+                        android:drawablePadding="2dp"
+                        android:drawableTint="@color/text2"
+                        android:paddingEnd="8dp" />
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="18dp"
+                    android:layout_marginEnd="18dp"
+                    android:background="@color/stroke" />
+                <LinearLayout
+                    android:id="@+id/row_screen_off"
+                    style="@style/SettingRow"
+                    android:background="@drawable/bg_ripple_rect">
+
+                    <ImageView
+                        style="@style/RowIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_pause" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_screen_off"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/caption_screen_off"
+                            style="@style/Text.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/settings_screen_off_caption"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/switch_screen_off"
+                        style="@style/Switch.BaroRec"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:clickable="false"
+                        android:focusable="false" />
+                </LinearLayout>
             </LinearLayout>
             <TextView
                 style="@style/Text.Section"

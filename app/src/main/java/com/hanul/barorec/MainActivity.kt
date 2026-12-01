@@ -7,7 +7,6 @@ import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,8 +33,6 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
 
     private companion object {
-        const val REQ_PERMISSIONS = 1
-        const val REQ_CAPTURE = 2
         const val REQ_PICK_VIDEO = 3
         const val REQ_DELETE = 4
         const val REQ_TRIM = 5
@@ -56,7 +53,6 @@ class MainActivity : Activity() {
     private lateinit var pages: List<View>
     private lateinit var navItems: List<View>
     private var tab = TAB_RECORD
-    private var pendingStart = false
     private var videos: List<Storage.Video> = emptyList()
 
     // 녹화 탭
@@ -309,51 +305,14 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 권한 확인과 화면 공유 승인은 빠른 설정 타일과 같은 시작 화면에서 처리한다. */
     private fun startFlow() {
-        if (Storage.freeBytes() < Storage.MIN_FREE_BYTES) {
-            toast(getString(R.string.err_need_space))
-            return
-        }
-        val needed = ArrayList<String>()
-        if (Build.VERSION.SDK_INT >= 33 && !settings.askedNotification &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            settings.askedNotification = true
-            needed += Manifest.permission.POST_NOTIFICATIONS
-        }
-        if (settings.mic && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            needed += Manifest.permission.RECORD_AUDIO
-        }
-        if (needed.isNotEmpty()) {
-            pendingStart = true
-            requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)
-            return
-        }
-        requestCapture()
-    }
-
-    private fun requestCapture() {
-        val manager = getSystemService(MediaProjectionManager::class.java)
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(manager.createScreenCaptureIntent(), REQ_CAPTURE)
-        } catch (e: ActivityNotFoundException) {
-            toast(getString(R.string.err_start, e.message ?: ""))
-        }
+        startActivity(CaptureRequestActivity.intent(this))
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
-            REQ_PERMISSIONS -> {
-                if (!pendingStart) return
-                pendingStart = false
-                val micIndex = permissions.indexOf(Manifest.permission.RECORD_AUDIO)
-                if (micIndex >= 0 && grantResults.getOrNull(micIndex) != PackageManager.PERMISSION_GRANTED) {
-                    toast(getString(R.string.msg_mic_denied))
-                }
-                requestCapture()
-            }
             REQ_NOTIFICATION -> renderSettings()
         }
     }
@@ -363,17 +322,6 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
-            REQ_CAPTURE -> {
-                if (resultCode != RESULT_OK || data == null) {
-                    toast(getString(R.string.err_no_consent))
-                    return
-                }
-                val intent = Intent(this, RecorderService::class.java)
-                    .setAction(RecorderService.ACTION_START)
-                    .putExtra(RecorderService.EXTRA_RESULT_CODE, resultCode)
-                    .putExtra(RecorderService.EXTRA_DATA, data)
-                startForegroundService(intent)
-            }
             REQ_PICK_VIDEO -> {
                 val uri = data?.data ?: return
                 if (resultCode != RESULT_OK) return
@@ -596,6 +544,13 @@ class MainActivity : Activity() {
             settings.countdown = !settings.countdown
             renderSettings()
         }
+        val timeLimitAction = View.OnClickListener { chooseTimeLimit() }
+        findViewById<View>(R.id.row_time_limit).setOnClickListener(timeLimitAction)
+        findViewById<View>(R.id.value_time_limit).setOnClickListener(timeLimitAction)
+        findViewById<View>(R.id.row_screen_off).setOnClickListener {
+            settings.pauseOnScreenOff = !settings.pauseOnScreenOff
+            renderSettings()
+        }
         val overlayAction = View.OnClickListener { openOverlaySettings() }
         findViewById<View>(R.id.row_overlay).setOnClickListener(overlayAction)
         findViewById<View>(R.id.button_overlay).setOnClickListener(overlayAction)
@@ -622,12 +577,36 @@ class MainActivity : Activity() {
             if (fps == 60) R.string.settings_fps_caption_60 else R.string.settings_fps_caption_30)
         findViewById<Switch>(R.id.switch_mic).isChecked = settings.mic
         findViewById<Switch>(R.id.switch_countdown).isChecked = settings.countdown
+        findViewById<Switch>(R.id.switch_screen_off).isChecked = settings.pauseOnScreenOff
+        val limit = settings.timeLimitMinutes
+        findViewById<TextView>(R.id.value_time_limit).text =
+            if (limit == 0) getString(R.string.settings_time_limit_off) else getString(R.string.settings_time_limit_choice, limit)
+        findViewById<TextView>(R.id.caption_time_limit).text =
+            if (limit == 0) getString(R.string.settings_time_limit_caption) else getString(R.string.settings_time_limit_value, limit)
 
         renderPermission(R.id.state_overlay, R.id.button_overlay, Settings.canDrawOverlays(this))
         val notificationsGranted = Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         renderPermission(R.id.state_notification, R.id.button_notification, notificationsGranted)
         renderChips()
+    }
+
+    private fun chooseTimeLimit() {
+        val choices = AppSettings.TIME_LIMIT_CHOICES
+        val labels = choices.map {
+            if (it == 0) getString(R.string.settings_time_limit_off) else getString(R.string.settings_time_limit_choice, it)
+        }.toTypedArray()
+        val current = choices.indexOf(settings.timeLimitMinutes).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_time_limit)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                settings.timeLimitMinutes = choices[which]
+                renderSettings()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+            .tintButtons()
     }
 
     private fun renderPermission(stateId: Int, buttonId: Int, granted: Boolean) {

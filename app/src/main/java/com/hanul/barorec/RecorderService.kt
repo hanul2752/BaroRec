@@ -6,7 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -97,6 +100,12 @@ class RecorderService : Service() {
     private var secureDetected = false
     private var lastSecureNoticeAt = 0L
 
+    // 녹화 시간 제한, 화면 꺼짐 일시정지
+    private var timeLimitMs = 0L
+    private var autoPaused = false
+    private var screenReceiverRegistered = false
+    private val tileRefresher: () -> Unit = { RecordTileService.refresh(this) }
+
     // region lifecycle
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -104,6 +113,7 @@ class RecorderService : Service() {
     override fun onCreate() {
         super.onCreate()
         settings = AppSettings.of(this)
+        RecorderState.addListener(tileRefresher)
         notifications = getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW).apply {
@@ -136,6 +146,7 @@ class RecorderService : Service() {
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
         unregisterDisplayListener()
+        unregisterScreenReceiver()
         if (!finishing && RecorderState.isActive) {
             // 비정상 종료: 가능한 만큼 저장하고 정리한다.
             finishing = true
@@ -147,6 +158,8 @@ class RecorderService : Service() {
         overlay?.dismiss()
         overlay = null
         worker.shutdown()
+        RecorderState.removeListener(tileRefresher)
+        RecordTileService.refresh(this)
         super.onDestroy()
     }
 
@@ -302,6 +315,10 @@ class RecorderService : Service() {
         secureDetected = false
         lastSecureNoticeAt = 0L
         main.postDelayed(secureCheck, SECURE_CHECK_INTERVAL_MS)
+        timeLimitMs = settings.timeLimitMinutes * 60_000L
+        if (timeLimitMs > 0) main.postDelayed(limitCheck, 1_000L)
+        autoPaused = false
+        if (settings.pauseOnScreenOff) registerScreenReceiver()
         overlay?.refresh()
         updateNotification()
     }
@@ -397,7 +414,15 @@ class RecorderService : Service() {
     // region pause / stop
 
     fun togglePause() {
-        when (RecorderState.phase) {
+        autoPaused = false
+        setPaused(RecorderState.phase == Phase.RECORDING)
+    }
+
+    /** [pause]가 true면 일시정지, false면 다시 시작. 상태가 이미 그렇다면 아무것도 하지 않는다. */
+    private fun setPaused(pause: Boolean) {
+        val from = if (pause) Phase.RECORDING else Phase.PAUSED
+        if (RecorderState.phase != from) return
+        when (from) {
             Phase.RECORDING -> {
                 val r = recorder ?: return
                 if (runCatching { r.pause() }.isFailure) return
@@ -415,6 +440,7 @@ class RecorderService : Service() {
             }
             else -> return
         }
+        if (RecorderState.phase != (if (pause) Phase.PAUSED else Phase.RECORDING)) return
         overlay?.refresh()
         updateNotification()
     }
@@ -430,7 +456,9 @@ class RecorderService : Service() {
         finishing = true
         main.removeCallbacks(monitor)
         main.removeCallbacks(secureCheck)
+        main.removeCallbacks(limitCheck)
         unregisterDisplayListener()
+        unregisterScreenReceiver()
         RecorderState.markStopped()
         RecorderState.update(Phase.SAVING)
         overlay?.dismiss()
@@ -481,7 +509,9 @@ class RecorderService : Service() {
         main.removeCallbacks(countdownTick)
         main.removeCallbacks(monitor)
         main.removeCallbacks(secureCheck)
+        main.removeCallbacks(limitCheck)
         unregisterDisplayListener()
+        unregisterScreenReceiver()
         overlay?.dismiss()
         overlay = null
         releaseResources()
@@ -528,6 +558,63 @@ class RecorderService : Service() {
             }
             main.postDelayed(this, MONITOR_INTERVAL_MS)
         }
+    }
+
+    /** 일시정지 시간을 뺀 녹화 시간이 제한에 닿으면 저장하고 끝낸다. */
+    private val limitCheck = object : Runnable {
+        override fun run() {
+            if (!RecorderState.isCapturing || timeLimitMs <= 0) return
+            if (RecorderState.elapsedMs() >= timeLimitMs) {
+                stopRecording(getString(R.string.msg_time_limit, (timeLimitMs / 60_000L).toInt()))
+                return
+            }
+            main.postDelayed(this, 1_000L)
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> if (RecorderState.phase == Phase.RECORDING) {
+                    setPaused(true)
+                    autoPaused = RecorderState.phase == Phase.PAUSED
+                }
+                Intent.ACTION_USER_PRESENT -> resumeAfterScreenOn()
+                Intent.ACTION_SCREEN_ON -> {
+                    // 잠금 화면이 없는 기기는 USER_PRESENT가 오지 않을 수 있다.
+                    val keyguard = getSystemService(KeyguardManager::class.java)
+                    if (keyguard?.isKeyguardLocked != true) resumeAfterScreenOn()
+                }
+            }
+        }
+    }
+
+    private fun resumeAfterScreenOn() {
+        if (!autoPaused || RecorderState.phase != Phase.PAUSED) return
+        autoPaused = false
+        setPaused(false)
+        if (RecorderState.phase == Phase.RECORDING) toast(getString(R.string.msg_screen_on_resumed))
+    }
+
+    private fun registerScreenReceiver() {
+        if (screenReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenReceiver, filter)
+        }
+        screenReceiverRegistered = true
+    }
+
+    private fun unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) return
+        screenReceiverRegistered = false
+        runCatching { unregisterReceiver(screenReceiver) }
     }
 
     private val displayListener = object : DisplayManager.DisplayListener {
@@ -765,7 +852,8 @@ class RecorderService : Service() {
             append(" · ").append(RecorderState.fps).append("fps · ")
             append(getString(if (RecorderState.micActive) R.string.notif_mic else R.string.notif_silent))
         }
-        val detail = if (secureDetected) getString(R.string.notif_secure) + " · " + detailBase else detailBase
+        val withLimit = if (timeLimitMs > 0) detailBase + " · " + getString(R.string.notif_time_limit, (timeLimitMs / 60_000L).toInt()) else detailBase
+        val detail = if (secureDetected) getString(R.string.notif_secure) + " · " + withLimit else withLimit
 
         when (RecorderState.phase) {
             Phase.COUNTDOWN -> builder
