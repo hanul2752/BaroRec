@@ -98,6 +98,10 @@
   let at = 0;
   function render() {
     panel.dataset.phase = state.phase;
+    // 프로그램(창) 녹화는 그 창만 찍혀 그리기가 녹화되지 않으므로 그리기 버튼을 숨긴다.
+    const canDraw = state.mode !== 'window';
+    $('#draw').style.display = canDraw ? '' : 'none';
+    if (!canDraw && panel.classList.contains('open')) { panel.classList.remove('open'); $('#draw').classList.remove('on'); }
     $('#pause').innerHTML = icon(state.phase === 'paused' ? 'play' : 'pause');
     $('#pause').title = state.phase === 'paused' ? '다시 시작 (Alt+F10)' : '일시정지 (Alt+F10)';
     const active = state.phase === 'recording' || state.phase === 'paused';

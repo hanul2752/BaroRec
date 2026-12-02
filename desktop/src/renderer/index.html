@@ -47,7 +47,17 @@
           </div>
         </div>
         <div class="card sources">
-          <div class="sources-head"><b>녹화할 화면</b><button class="icon-btn" id="btn-sources" aria-label="목록 새로고침"></button></div>
+          <div class="sources-head"><b>녹화 범위</b><button class="icon-btn" id="btn-sources" aria-label="목록 새로고침"></button></div>
+          <div class="seg mode" id="seg-mode">
+            <button data-v="screen"><span data-icon="monitor"></span>전체 화면</button>
+            <button data-v="region"><span data-icon="region"></span>영역 지정</button>
+            <button data-v="window"><span data-icon="window"></span>프로그램</button>
+          </div>
+          <div class="mode-note" id="mode-note"></div>
+          <div class="region-card" id="region-card" hidden>
+            <div class="rc-text"><b class="tnum" id="region-size"></b><span id="region-where"></span></div>
+            <button class="btn primary" id="btn-region"><span data-icon="region"></span>영역 선택</button>
+          </div>
           <div id="source-list"></div>
         </div>
       </div>
@@ -141,7 +151,7 @@
       <div class="handle l" id="h-l"></div><div class="handle r" id="h-r"></div>
       <div class="head" id="trim-head"></div>
     </div>
-    <div class="note">양쪽 손잡이를 끌어 남길 구간을 고르세요. 스페이스바로 선택 구간을 재생합니다. 다시 인코딩하지 않아 빠르며, 시작점은 가까운 키프레임에 맞춰집니다.</div>
+    <div class="note">양쪽 손잡이를 끌어 남길 구간을 고르세요. 스페이스바로 선택 구간을 재생합니다. 고른 시작점과 끝점에서 정확히 잘라 MP4로 저장합니다.</div>
     <div class="btns">
       <button class="btn ghost" id="trim-overwrite">원본 덮어쓰기</button>
       <button class="btn primary" id="trim-save"><span data-icon="check"></span>사본 저장</button>

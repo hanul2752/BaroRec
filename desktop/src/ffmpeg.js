@@ -92,10 +92,15 @@ async function thumbnail(input, output, at = 0.5) {
   await run(['-ss', String(at), '-i', input, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '4', output]);
 }
 
-/** 앞뒤 자르기 (다시 인코딩하지 않음). 시작점은 가까운 키프레임에 맞춰진다. */
-async function trim(input, output, start, end) {
-  await run(['-ss', start.toFixed(3), '-to', end.toFixed(3), '-i', input, '-map', '0', '-c', 'copy',
-    '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', output]);
+/**
+ * 앞뒤 자르기. 고른 시작점에서 정확히 자르도록 다시 인코딩한다
+ * (녹화 파일은 키프레임이 드물어, 다시 인코딩하지 않으면 앞부분이 남는다).
+ */
+async function trim(input, output, start, end, { onProgress, signal } = {}) {
+  const length = Math.max(0.1, end - start);
+  await run(['-ss', start.toFixed(3), '-i', input, '-t', length.toFixed(3), '-map', '0:v:0', '-map', '0:a?',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output], { duration: length, onProgress, signal });
 }
 
 /** 짧은 변을 target 이하로 줄이고 짝수로 맞춘 크기 */
@@ -106,11 +111,22 @@ function scaledSize(width, height, target) {
   return [even(width), even(height)];
 }
 
-async function compress(input, output, target, { duration, onProgress, signal, width, height }) {
-  const [w, h] = scaledSize(width, height, target);
-  await run(['-i', input, '-vf', `scale=${w}:${h}`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
-    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', output],
-  { duration, onProgress, signal });
+/** 용량 줄이기 품질. keep: 해상도 그대로, 화질 변화가 거의 없게 / 720: 720p로 줄이되 화질 우선 */
+const COMPRESS_PRESETS = {
+  keep: { target: 0, crf: 20 },
+  720: { target: 720, crf: 22 },
+};
+
+async function compress(input, output, preset, { duration, onProgress, signal, width, height }) {
+  const p = COMPRESS_PRESETS[preset] || COMPRESS_PRESETS.keep;
+  const args = ['-i', input];
+  if (p.target > 0 && width > 0 && height > 0) {
+    const [w, h] = scaledSize(width, height, p.target);
+    if (w !== width || h !== height) args.push('-vf', `scale=${w}:${h}:flags=lanczos`);
+  }
+  args.push('-c:v', 'libx264', '-preset', 'medium', '-crf', String(p.crf), '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', output);
+  await run(args, { duration, onProgress, signal });
 }
 
 async function gif(input, output, start, end, { width, height, onProgress, signal }) {
@@ -130,4 +146,4 @@ function exists(p) {
   }
 }
 
-module.exports = { ffmpegPath, run, probe, parseProbe, toMp4, thumbnail, trim, compress, gif, scaledSize, exists };
+module.exports = { ffmpegPath, run, probe, parseProbe, toMp4, thumbnail, trim, compress, COMPRESS_PRESETS, gif, scaledSize, exists };

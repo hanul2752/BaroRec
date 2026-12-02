@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>바로녹화 영역 선택</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  html, body { background: transparent; overflow: hidden; cursor: crosshair; }
+  .shade { position: fixed; background: rgba(0, 0, 0, .5); pointer-events: none; }
+  #box { position: fixed; border: 2px solid var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,.4); display: none; cursor: move; }
+  #box .h { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid var(--accent); border-radius: 3px; }
+  #size { position: fixed; display: none; padding: 4px 10px; border-radius: 8px; background: rgba(11,12,16,.9); font-weight: 800; font-size: 13px; pointer-events: none; }
+  #bar { position: fixed; display: none; gap: 8px; padding: 8px; border-radius: 16px; background: rgba(21,23,32,.96); border: 1px solid rgba(255,255,255,.15); box-shadow: 0 8px 24px rgba(0,0,0,.4); cursor: default; }
+  #hint { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+  #hint b { display: block; font-size: 22px; margin-bottom: 8px; }
+  #hint span { color: var(--text2); }
+</style>
+</head>
+<body>
+<div class="shade" id="s1"></div><div class="shade" id="s2"></div><div class="shade" id="s3"></div><div class="shade" id="s4"></div>
+<div id="box"></div>
+<div id="size" class="tnum"></div>
+<div id="hint"><b>녹화할 영역을 드래그해서 고르세요</b><span>손잡이로 크기를 바꾸고, 안쪽을 끌면 옮겨집니다 · Enter 확인 · Esc 취소</span></div>
+<div id="bar">
+  <button class="btn ghost" id="full">화면 전체</button>
+  <button class="btn ghost" id="cancel">취소 (Esc)</button>
+  <button class="btn primary" id="ok">이 영역 녹화 (Enter)</button>
+</div>
+<script src="region.js"></script>
+</body>
+</html>

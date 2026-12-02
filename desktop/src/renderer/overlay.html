@@ -8,6 +8,8 @@
   html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
   body.interactive { cursor: crosshair; }
+  /* 영역 녹화: 영역 바깥을 살짝 어둡게, 테두리는 영역 바로 바깥에 (녹화되지 않는 곳) */
+  #region { position: fixed; display: none; outline: 2px dashed #FF3B5C; outline-offset: 2px; box-shadow: 0 0 0 9999px rgba(0,0,0,.25); pointer-events: none; }
   #count { position: fixed; inset: 0; margin: auto; width: 180px; height: 180px; border-radius: 50%; display: none; place-items: center;
     background: rgba(11,12,16,.85); border: 4px solid #FF3B5C; color: #F4F5F8; font: 800 88px "Segoe UI", system-ui, sans-serif; }
   #count.on { display: grid; animation: pop .3s cubic-bezier(.2,1.4,.5,1); }
@@ -15,6 +17,7 @@
 </style>
 </head>
 <body>
+<div id="region"></div>
 <canvas id="c"></canvas>
 <div id="count"></div>
 <script src="draw.js"></script>

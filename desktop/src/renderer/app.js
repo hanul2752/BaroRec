@@ -23,7 +23,8 @@
   const info = await api.info();
   let settings = await api.settings.get();
   let state = await api.rec.state();
-  let selectedSource = settings.lastSourceId;
+  let selectedScreen = settings.lastSourceId;
+  let selectedWindow = settings.lastWindowId;
   let sources = [];
 
   // region 공통
@@ -125,8 +126,13 @@
 
   $('#rec-btn').onclick = async () => {
     if (state.phase === 'idle') {
-      // 고른 화면이 없으면 메인 프로세스가 주 화면 전체를 고른다.
-      await api.rec.start(selectedSource || '');
+      const mode = settings.captureMode;
+      if (mode === 'window' && !selectedWindow) {
+        toast('녹화할 프로그램을 먼저 골라 주세요.');
+        return;
+      }
+      // 전체 화면에서 고른 화면이 없으면 메인 프로세스가 주 화면을 고른다. 영역은 설정에 저장된 영역을 쓴다.
+      await api.rec.start(mode === 'window' ? selectedWindow : mode === 'screen' ? selectedScreen || '' : '');
     } else {
       await api.rec.stop();
     }
@@ -153,38 +159,90 @@
   $('#chip-mic').onclick = () => toggleSetting('mic');
   $('#chip-countdown').onclick = () => toggleSetting('countdown');
 
+  const MODE_NOTES = {
+    screen: '모니터 화면 전체를 녹화합니다.',
+    region: '화면에서 고른 부분만 녹화합니다. 녹화 중에는 영역 바깥이 살짝 어두워지고 테두리가 보이지만 영상에는 찍히지 않습니다.',
+    window: '고른 프로그램 창만 녹화합니다. 다른 창에 가려져도 그 프로그램만 찍힙니다(창을 최소화하면 멈춥니다). 이 방식에서는 화면 그리기가 녹화되지 않습니다.',
+  };
+
+  function renderMode() {
+    const mode = settings.captureMode;
+    $$('#seg-mode button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
+    $('#mode-note').textContent = MODE_NOTES[mode];
+    const card = $('#region-card');
+    card.hidden = mode !== 'region';
+    if (mode === 'region') {
+      const has = settings.regionW > 0 && settings.regionH > 0;
+      $('#region-size').textContent = has ? `${settings.regionW} × ${settings.regionH}` : '영역을 아직 고르지 않았습니다';
+      $('#region-where').textContent = has ? '아래에서 다른 모니터를 누르면 그 화면에서 다시 고릅니다.' : '버튼을 눌러 화면에서 드래그로 고르세요.';
+      $('#btn-region').innerHTML = `${icon('region')}${has ? '다시 선택' : '영역 선택'}`;
+    }
+  }
+
+  async function chooseRegion(displayId) {
+    const r = await api.region.select(displayId || settings.regionDisplay || '');
+    settings = await api.settings.get();
+    renderMode();
+    renderSourceList();
+    if (r) toast(`${r.w} × ${r.h} 영역을 녹화합니다.`);
+  }
+
+  $$('#seg-mode button').forEach((b) => (b.onclick = async () => {
+    if (state.phase !== 'idle') return;
+    settings = await api.settings.set({ captureMode: b.dataset.v });
+    renderMode();
+    renderSourceList();
+  }));
+  $('#btn-region').onclick = () => chooseRegion(settings.regionDisplay);
+
   async function loadSources() {
     if (state.phase !== 'idle') return;
     sources = await api.sources();
-    if (!sources.find((s) => s.id === selectedSource)) selectedSource = (sources.find((s) => s.isScreen) || sources[0] || {}).id || '';
+    const screens = sources.filter((s) => s.isScreen);
+    const windows = sources.filter((s) => !s.isScreen);
+    if (!screens.find((s) => s.id === selectedScreen)) selectedScreen = (screens[0] || {}).id || '';
+    if (!windows.find((s) => s.id === selectedWindow)) selectedWindow = '';
+    renderSourceList();
+  }
+
+  function renderSourceList() {
+    const mode = settings.captureMode;
     const list = $('#source-list');
     list.innerHTML = '';
-    const groups = [['화면 전체', 'monitor', sources.filter((s) => s.isScreen)], ['창', 'window', sources.filter((s) => !s.isScreen)]];
-    for (const [label, ic, items] of groups) {
-      if (items.length === 0) continue;
-      const g = document.createElement('div');
-      g.className = 'source-group';
-      g.innerHTML = `${icon(ic)}${label}`;
-      list.appendChild(g);
-      const grid = document.createElement('div');
-      grid.className = 'source-list';
-      for (const s of items) {
-        const b = document.createElement('button');
-        b.className = 'source' + (s.id === selectedSource ? ' sel' : '');
-        b.innerHTML = `<div class="thumb"></div><div class="name"></div>`;
-        if (s.thumbnail) $('.thumb', b).style.backgroundImage = `url("${s.thumbnail}")`;
-        $('.name', b).textContent = s.name;
-        b.title = s.name;
-        b.onclick = () => {
-          selectedSource = s.id;
-          $$('.source', list).forEach((x) => x.classList.remove('sel'));
-          b.classList.add('sel');
-        };
-        grid.appendChild(b);
-      }
-      list.appendChild(grid);
+    const screens = sources.filter((s) => s.isScreen);
+    const windows = sources.filter((s) => !s.isScreen);
+    const items = mode === 'window' ? windows : screens;
+    const label = mode === 'window' ? ['녹화할 프로그램', 'window'] : mode === 'region' ? ['영역을 고를 모니터', 'monitor'] : ['녹화할 화면', 'monitor'];
+    const g = document.createElement('div');
+    g.className = 'source-group';
+    g.innerHTML = `${icon(label[1])}${label[0]}`;
+    list.appendChild(g);
+    const grid = document.createElement('div');
+    grid.className = 'source-list';
+    const isSel = (s) => (mode === 'window' ? s.id === selectedWindow
+      : mode === 'region' ? (settings.regionDisplay ? s.displayId === String(settings.regionDisplay) : screens[0] && s.id === screens[0].id)
+        : s.id === selectedScreen);
+    for (const s of items) {
+      const b = document.createElement('button');
+      b.className = 'source' + (isSel(s) ? ' sel' : '');
+      b.innerHTML = '<div class="thumb"></div><div class="name"></div>';
+      if (s.thumbnail) $('.thumb', b).style.backgroundImage = `url("${s.thumbnail}")`;
+      $('.name', b).textContent = s.name;
+      b.title = s.name;
+      b.onclick = () => {
+        if (mode === 'region') return chooseRegion(s.displayId);
+        if (mode === 'window') selectedWindow = s.id;
+        else selectedScreen = s.id;
+        $$('.source', list).forEach((x) => x.classList.remove('sel'));
+        b.classList.add('sel');
+        return undefined;
+      };
+      grid.appendChild(b);
     }
-    if (sources.length === 0) list.innerHTML = '<div class="hint">녹화할 화면을 찾지 못했습니다.</div>';
+    list.appendChild(grid);
+    if (items.length === 0) {
+      list.insertAdjacentHTML('beforeend', `<div class="hint">${mode === 'window' ? '녹화할 수 있는 프로그램 창이 없습니다. 프로그램을 연 뒤 새로고침을 누르세요.' : '녹화할 화면을 찾지 못했습니다.'}</div>`);
+    }
   }
   $('#btn-sources').onclick = loadSources;
 
@@ -275,7 +333,7 @@
   async function compress(v) {
     const body = document.createElement('div');
     const pick = new Promise((resolve) => {
-      for (const [target, label, desc] of [[720, '720p · 보통 화질', '용량이 약 1/3~1/4로 줄어듭니다.'], [480, '480p · 작은 용량', '메신저로 보내기 좋은 크기입니다.']]) {
+      for (const [target, label, desc] of [['keep', '화질 유지', '해상도는 그대로 두고, 화질 변화가 거의 없게 용량만 줄입니다.'], ['720', '720p', '화면 크기를 720p로 줄입니다. 화질은 최대한 지킵니다.']]) {
         const b = document.createElement('button');
         b.className = 'choice';
         b.innerHTML = `${icon('compress')}<div><b>${label}</b><span>${desc}</span></div>`;
@@ -286,7 +344,7 @@
     const chosen = await Promise.race([pick, dialog({ title: '용량 줄이기', message: '원본은 그대로 두고 작게 다시 저장한 사본을 만듭니다.', body, buttons: [{ label: '취소', value: null }] })]);
     if (!chosen) return;
     try {
-      const r = await runWithProgress('용량 줄이는 중…', (id) => api.lib.compress({ id, file: v.path, target: chosen }));
+      const r = await runWithProgress('용량 줄이는 중…', (id) => api.lib.compress({ id, file: v.path, preset: chosen }));
       toast(`용량을 줄인 사본을 저장했습니다 (${fmt.size(r.before)} → ${fmt.size(r.after)})`);
       loadLibrary();
     } catch (e) {
@@ -436,11 +494,11 @@
     const end = trim.end >= trim.duration - 0.05 ? trim.duration + 1 : trim.end;
     closeTrim();
     try {
-      await api.lib.trim({ file, start, end, overwrite });
+      await runWithProgress('자르는 중…', (id) => api.lib.trim({ id, file, start, end, overwrite }));
       toast(overwrite ? '원본 영상을 교체했습니다.' : '잘라낸 사본을 저장했습니다.');
       loadLibrary();
     } catch (e) {
-      toast('저장하지 못했습니다. 선택 범위나 파일 권한을 확인하세요.');
+      toast(e.cancelled ? '자르기를 취소했습니다.' : '저장하지 못했습니다. 선택 범위나 파일 권한을 확인하세요.');
     }
   }
   $('#trim-save').onclick = () => saveTrim(false);
@@ -508,7 +566,7 @@
     if (sel.value !== settings.micDeviceId) sel.value = 'default';
   }
   $('#mic-device').onchange = async (e) => { settings = await api.settings.set({ micDeviceId: e.target.value }); };
-  api.settings.onChange((v) => { settings = v; renderAllSettings(); });
+  api.settings.onChange((v) => { settings = v; renderAllSettings(); renderMode(); });
 
   // endregion
 
@@ -522,10 +580,11 @@
   const helpItem = (ic, title, body) => `<div class="help-item"><div class="ri" style="width:36px;height:36px;border-radius:12px;background:var(--surface3);display:grid;place-items:center">${icon(ic)}</div><div><b>${title}</b><span>${body}</span></div></div>`;
   $('#help-usage').innerHTML = [
     helpItem('tabRecord', '녹화 시작과 종료', '녹화 탭에서 화면 전체나 창을 고르고 큰 버튼을 누르세요. 다시 누르거나 Alt+F9로 끝내면 MP4로 저장됩니다. 창을 닫아도 트레이에서 녹화가 계속됩니다.'),
+    helpItem('region', '녹화 범위: 전체 화면 · 영역 지정 · 프로그램', '녹화 탭 오른쪽에서 고릅니다. 영역 지정은 화면에서 드래그로 범위를 고르고 손잡이로 크기를 조절하며, 녹화 중에는 영역 바깥에 테두리가 보이지만 영상에는 찍히지 않습니다. 프로그램은 고른 창만 녹화하며 다른 창에 가려져도 그 프로그램만 찍힙니다(이때 그리기는 녹화되지 않습니다).'),
     helpItem('layers', '제어 패널', '녹화 중 화면 위쪽에 패널이 떠서 일시정지·캡처·그리기 도구·종료를 할 수 있습니다. 패널은 녹화 영상에 찍히지 않습니다.'),
     helpItem('pen', '화면에 그리기와 도형', 'Ctrl을 누른 채 오른쪽 마우스로 끌면 그립니다. 패널에서 펜·형광펜·직선·화살표·사각형·원과 색, 굵기를 고르세요. Shift를 함께 누르면 정사각형·정원·45도 직선이 됩니다. Ctrl을 누르고 있는 동안에는 다른 프로그램을 클릭할 수 없습니다.'),
     helpItem('speaker', '소리', '시스템 소리(PC에서 나는 소리)와 마이크를 함께 녹음할 수 있습니다. 설정에서 켜고 끄세요.'),
-    helpItem('cut', '자르기 · GIF · 용량 줄이기', '내 영상에서 가위 버튼으로 앞뒤를 자르고, 10초 이하 구간은 GIF로 저장할 수 있습니다. 용량 줄이기는 720p·480p 사본을 만듭니다.'),
+    helpItem('cut', '자르기 · GIF · 용량 줄이기', '내 영상에서 가위 버튼으로 앞뒤를 자르고, 10초 이하 구간은 GIF로 저장할 수 있습니다. 용량 줄이기는 화질 유지 또는 720p 사본을 만듭니다.'),
     helpItem('folder', '저장 위치', `영상은 ${settings.saveDir || info.videoDir}, 캡처와 GIF는 ${info.pictureDir}에 저장됩니다.`),
   ].join('');
   $('#help-trouble').innerHTML = [
@@ -583,6 +642,7 @@
   // endregion
 
   renderAllSettings();
+  renderMode();
   renderState();
   renderUpdate();
   loadMics();

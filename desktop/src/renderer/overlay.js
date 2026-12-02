@@ -74,6 +74,14 @@
     if (cmd.type === 'clear') strokes.length = 0;
     redraw();
   });
+  function showRegion(r) {
+    const el = document.getElementById('region');
+    if (!r) { el.style.display = 'none'; return; }
+    el.style.cssText = `display:block;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+  }
+  api.overlay.onRegion(showRegion);
+  // 창이 준비되기 전에 보낸 알림을 놓쳤을 수 있으니 직접 묻는다.
+  api.overlay.region().then(showRegion).catch(() => {});
   api.overlay.onClear(() => {
     strokes.length = 0;
     redraw();

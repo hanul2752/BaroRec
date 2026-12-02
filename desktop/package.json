@@ -1,7 +1,7 @@
 {
   "name": "barorec-desktop",
   "productName": "BaroRec",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "바로녹화 PC 버전 — Windows 화면 녹화",
   "main": "src/main.js",
   "author": "hanul2752",

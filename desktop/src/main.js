@@ -39,6 +39,7 @@ let mainWin = null;
 let recWin = null;
 let panelWin = null;
 let overlayWin = null;
+let regionWin = null;
 let tray = null;
 let quitting = false;
 let hook = null; // uiohook (Ctrl 감지)
@@ -55,6 +56,8 @@ const rec = {
   sourceId: '',
   sourceName: '',
   displayId: 0,
+  mode: 'screen', // screen | region | window
+  crop: null, // 영역 지정: { x, y, w, h, displayW, displayH } (DIP, 화면 기준)
   autoPaused: false,
   secureNotified: false,
   timers: [],
@@ -75,6 +78,7 @@ function publicState() {
     countdown: rec.countdown,
     elapsedMs: elapsedMs(),
     sourceName: rec.sourceName,
+    mode: rec.mode,
     timeLimitMinutes: settings ? settings.get().timeLimitMinutes : 0,
   };
 }
@@ -208,11 +212,22 @@ function targetDisplay() {
 function createPanel() {
   if (!settings.get().showPanel || (panelWin && !panelWin.isDestroyed())) return;
   const d = targetDisplay();
+  // 영역 녹화면 영역 바깥(위 또는 아래)에 둔다.
+  let px = Math.round(d.workArea.x + d.workArea.width / 2 - 210);
+  let py = d.workArea.y + 16;
+  if (rec.mode === 'region' && rec.crop) {
+    const top = d.bounds.y + rec.crop.y;
+    const bottom = top + rec.crop.h;
+    px = Math.round(d.bounds.x + rec.crop.x + rec.crop.w / 2 - 210);
+    px = Math.max(d.workArea.x + 8, Math.min(px, d.workArea.x + d.workArea.width - 428));
+    if (top - 80 >= d.workArea.y) py = top - 80;
+    else if (bottom + 80 <= d.workArea.y + d.workArea.height) py = bottom + 12;
+  }
   panelWin = new BrowserWindow({
     width: 420,
     height: 64,
-    x: Math.round(d.workArea.x + d.workArea.width / 2 - 210),
-    y: d.workArea.y + 16,
+    x: px,
+    y: py,
     frame: false,
     transparent: true,
     resizable: false,
@@ -258,6 +273,8 @@ function createOverlay() {
     if (!overlayWin) return;
     overlayWin.setBounds(d.bounds);
     overlayWin.showInactive();
+    // 영역 녹화: 영역 바깥을 살짝 어둡게 하고 테두리를 그린다 (영역 바깥이라 녹화되지 않음).
+    overlayWin.webContents.send('overlay:region', rec.mode === 'region' ? rec.crop : null);
   });
   overlayWin.on('closed', () => (overlayWin = null));
 }
@@ -277,6 +294,8 @@ function closeRecordingWindows() {
 let overlayInteractive = false;
 
 function setOverlayInteractive(on) {
+  // 프로그램(창) 녹화는 그 창만 찍히므로 그리기가 녹화되지 않는다 → 그리기를 받지 않는다.
+  if (on && rec.mode === 'window') return;
   if (!overlayWin || overlayWin.isDestroyed() || overlayInteractive === on) return;
   overlayInteractive = on;
   if (on) overlayWin.setIgnoreMouseEvents(false);
@@ -323,6 +342,104 @@ function clearTimers() {
   rec.timers = [];
 }
 
+/** 녹화 방식(전체 화면 / 영역 / 프로그램)에 맞는 캡처 대상을 정한다. */
+async function resolveTarget(requestedId) {
+  let s = settings.get();
+  const mode = s.captureMode;
+  const sources = await getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } });
+  const screens = sources.filter((x) => x.id.startsWith('screen:'));
+  if (mode === 'window') {
+    const want = requestedId && !requestedId.startsWith('screen:') ? requestedId : s.lastWindowId;
+    const source = sources.find((x) => x.id === want && !x.id.startsWith('screen:'));
+    if (!source) {
+      toast('녹화할 프로그램 창을 찾을 수 없습니다. 녹화 탭에서 프로그램을 골라 주세요.');
+      showMain();
+      return null;
+    }
+    settings.set({ lastWindowId: source.id });
+    return { source, mode, crop: null, displayId: '' };
+  }
+  if (mode === 'region') {
+    if (!s.regionW || !s.regionH) {
+      const picked = await selectRegion(s.regionDisplay || String(screen.getPrimaryDisplay().id));
+      if (!picked) return null;
+      s = settings.get();
+    }
+    const displays = screen.getAllDisplays();
+    const display = displays.find((d) => String(d.id) === String(s.regionDisplay)) || screen.getPrimaryDisplay();
+    const source = screens.find((x) => String(x.display_id) === String(display.id)) || screens[0];
+    if (!source) {
+      toast('녹화할 화면을 찾을 수 없습니다.');
+      return null;
+    }
+    const b = display.bounds;
+    const x = Math.min(s.regionX, b.width - 16);
+    const y = Math.min(s.regionY, b.height - 16);
+    const crop = { x, y, w: Math.min(s.regionW, b.width - x), h: Math.min(s.regionH, b.height - y), displayW: b.width, displayH: b.height };
+    return { source, mode, crop, displayId: display.id };
+  }
+  const source = screens.find((x) => x.id === requestedId) || screens.find((x) => x.id === s.lastSourceId) || screens[0];
+  if (!source) {
+    toast('녹화할 화면을 찾을 수 없습니다.');
+    return null;
+  }
+  settings.set({ lastSourceId: source.id });
+  return { source, mode: 'screen', crop: null, displayId: source.display_id || '' };
+}
+
+/** 화면 위에서 드래그로 녹화 영역을 고른다. 고르면 설정에 저장하고 영역을, 취소하면 null을 돌려준다. */
+function selectRegion(displayId) {
+  if (regionWin && !regionWin.isDestroyed()) {
+    regionWin.focus();
+    return Promise.resolve(null);
+  }
+  const displays = screen.getAllDisplays();
+  const d = displays.find((x) => String(x.id) === String(displayId)) || screen.getPrimaryDisplay();
+  const s = settings.get();
+  const initial = String(s.regionDisplay) === String(d.id) && s.regionW > 0 ? { x: s.regionX, y: s.regionY, w: s.regionW, h: s.regionH } : null;
+  const mainVisible = mainWin && !mainWin.isDestroyed() && mainWin.isVisible();
+  if (mainVisible) mainWin.hide();
+  return new Promise((resolve) => {
+    regionWin = new BrowserWindow({
+      x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
+      frame: false, transparent: true, resizable: false, movable: false, alwaysOnTop: true,
+      skipTaskbar: true, hasShadow: false, enableLargerThanScreen: true, show: false,
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: false },
+    });
+    regionWin.setAlwaysOnTop(true, 'screen-saver');
+    regionWin.setContentProtection(true);
+    regionWin.loadFile(path.join(RENDERER, 'region.html'));
+    regionWin.once('ready-to-show', () => {
+      if (!regionWin) return;
+      regionWin.setBounds(d.bounds);
+      regionWin.show();
+      regionWin.focus();
+      regionWin.webContents.send('region:init', { initial, width: d.bounds.width, height: d.bounds.height });
+    });
+    let done = false;
+    const finish = (rect) => {
+      if (done) return;
+      done = true;
+      ipcMain.removeListener('region:done', onDone);
+      if (rect) {
+        settings.set({ regionDisplay: String(d.id), regionX: rect.x, regionY: rect.y, regionW: rect.w, regionH: rect.h, captureMode: 'region' });
+        broadcast('settings', settings.get());
+      }
+      if (regionWin && !regionWin.isDestroyed()) regionWin.destroy();
+      regionWin = null;
+      if (mainVisible && mainWin && !mainWin.isDestroyed()) mainWin.show();
+      resolve(rect || null);
+    };
+    const onDone = (e, rect) => {
+      if (!regionWin || e.sender !== regionWin.webContents) return;
+      const ok = rect && rect.w >= 32 && rect.h >= 32;
+      finish(ok ? { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) } : null);
+    };
+    ipcMain.on('region:done', onDone);
+    regionWin.on('closed', () => finish(null));
+  });
+}
+
 async function startRecording(sourceId) {
   if (rec.phase !== 'idle') return { ok: false, reason: 'busy' };
   const s = settings.get();
@@ -331,16 +448,14 @@ async function startRecording(sourceId) {
     toast('저장 공간을 500MB 이상 확보해 주세요.');
     return { ok: false, reason: 'space' };
   }
-  const sources = await getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } });
-  const source = sources.find((x) => x.id === sourceId) || sources.find((x) => x.id.startsWith('screen:'));
-  if (!source) {
-    toast('녹화할 화면을 찾을 수 없습니다.');
-    return { ok: false, reason: 'source' };
-  }
-  settings.set({ lastSourceId: source.id });
+  const target = await resolveTarget(sourceId);
+  if (!target) return { ok: false, reason: 'source' };
+  const { source, mode, crop, displayId } = target;
   rec.sourceId = source.id;
-  rec.sourceName = source.name;
-  rec.displayId = source.display_id || '';
+  rec.sourceName = mode === 'region' ? `영역 ${crop.w}×${crop.h}` : source.name;
+  rec.mode = mode;
+  rec.crop = crop;
+  rec.displayId = displayId;
   rec.secureNotified = false;
   rec.autoPaused = false;
   rec.tempFile = path.join(os.tmpdir(), `barorec_${process.pid}_${Date.now()}.webm`);
@@ -387,6 +502,7 @@ function beginCapture() {
     systemAudio: s.systemAudio,
     mic: s.mic,
     micDeviceId: s.micDeviceId,
+    crop: rec.crop,
   });
   // 1초마다: 시간 제한, 저장 공간
   const t = setInterval(async () => {
@@ -510,7 +626,7 @@ function updateTray() {
   const active = rec.phase !== 'idle';
   tray.setToolTip(active ? `바로녹화 · ${rec.phase === 'paused' ? '일시정지' : '녹화 중'}` : '바로녹화');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: active ? '녹화 종료·저장 (Alt+F9)' : '녹화 시작 (Alt+F9)', click: () => (active ? stopRecording() : startRecording(settings.get().lastSourceId)) },
+    { label: active ? '녹화 종료·저장 (Alt+F9)' : '녹화 시작 (Alt+F9)', click: () => (active ? stopRecording() : startRecording('')) },
     { label: rec.phase === 'paused' ? '다시 시작 (Alt+F10)' : '일시정지 (Alt+F10)', enabled: rec.phase === 'recording' || rec.phase === 'paused', click: () => togglePause() },
     { label: '캡처 (Alt+F11)', enabled: rec.phase === 'recording' || rec.phase === 'paused', click: () => recWin && recWin.webContents.send('rec:capture') },
     { type: 'separator' },
@@ -531,7 +647,7 @@ function registerShortcuts() {
       globalShortcut.register(accel, fn);
     } catch (_) {}
   };
-  reg(HOTKEYS.toggle, () => (rec.phase === 'idle' ? startRecording(settings.get().lastSourceId) : stopRecording()));
+  reg(HOTKEYS.toggle, () => (rec.phase === 'idle' ? startRecording('') : stopRecording()));
   reg(HOTKEYS.pause, () => togglePause());
   reg(HOTKEYS.capture, () => recWin && (rec.phase === 'recording' || rec.phase === 'paused') && recWin.webContents.send('rec:capture'));
   reg(HOTKEYS.clearDrawing, () => overlayWin && overlayWin.webContents.send('overlay:clear'));
@@ -642,8 +758,12 @@ function registerIpc() {
     const own = new Set([mainWin, panelWin, overlayWin, recWin].filter(Boolean).map((w) => w.getMediaSourceId()));
     return sources
       .filter((s) => !own.has(s.id) && s.name !== '바로녹화')
-      .map((s) => ({ id: s.id, name: s.name, isScreen: s.id.startsWith('screen:'), thumbnail: s.thumbnail.isEmpty() ? '' : s.thumbnail.toDataURL() }));
+      .map((s) => ({ id: s.id, name: s.name, isScreen: s.id.startsWith('screen:'), displayId: String(s.display_id || ''),
+        thumbnail: s.thumbnail.isEmpty() ? '' : s.thumbnail.toDataURL() }));
   });
+  ipcMain.handle('region:select', (_e, displayId) => selectRegion(displayId || settings.get().regionDisplay || String(screen.getPrimaryDisplay().id)));
+  ipcMain.handle('displays:primary', () => String(screen.getPrimaryDisplay().id));
+  ipcMain.handle('overlay:region', () => (rec.mode === 'region' && rec.phase !== 'idle' ? rec.crop : null));
 
   ipcMain.handle('rec:start', (_e, sourceId) => startRecording(sourceId));
   ipcMain.handle('rec:stop', () => stopRecording());
@@ -714,24 +834,31 @@ function registerIpc() {
     const r = await dialog.showOpenDialog(mainWin, { properties: ['openFile'], filters: [{ name: '동영상', extensions: ['mp4', 'webm', 'mkv', 'mov'] }] });
     return r.canceled ? '' : r.filePaths[0];
   });
-  ipcMain.handle('lib:trim', async (_e, { file, start, end, overwrite }) => {
-    const ext = path.extname(file) || '.mp4';
-    if (overwrite) {
-      const temp = file + '.trim' + ext;
-      await ff.trim(file, temp, start, end);
-      await fs.promises.rename(temp, file);
-      return file;
+  ipcMain.handle('lib:trim', (_e, { id, file, start, end, overwrite }) => runJob(id || 'trim' + Date.now(), async (signal, onProgress) => {
+    const ext = path.extname(file);
+    const base = path.basename(file, ext);
+    // 결과는 항상 MP4(H.264)
+    const out = overwrite ? path.join(path.dirname(file), `.${base}.trim.mp4`) : uniquePath(path.dirname(file), base + '_edit', '.mp4');
+    try {
+      await ff.trim(file, out, start, end, { onProgress, signal });
+    } catch (e) {
+      try { fs.unlinkSync(out); } catch (_) {}
+      throw e;
     }
-    const out = uniquePath(path.dirname(file), path.basename(file, ext) + '_edit', ext);
-    await ff.trim(file, out, start, end);
-    return out;
-  });
-  ipcMain.handle('lib:compress', (_e, { id, file, target }) => runJob(id, async (signal, onProgress) => {
+    if (!overwrite) return out;
+    const target = path.join(path.dirname(file), base + '.mp4');
+    if (target !== file) {
+      try { await shell.trashItem(file); } catch (_) { try { fs.unlinkSync(file); } catch (__) {} }
+    }
+    await fs.promises.rename(out, target);
+    return target;
+  }));
+  ipcMain.handle('lib:compress', (_e, { id, file, preset }) => runJob(id, async (signal, onProgress) => {
     const info = await videoInfo(file);
     const ext = path.extname(file);
     const out = uniquePath(path.dirname(file), path.basename(file, ext) + '_small', '.mp4');
     try {
-      await ff.compress(file, out, target, { duration: info.duration, width: info.width, height: info.height, onProgress, signal });
+      await ff.compress(file, out, preset, { duration: info.duration, width: info.width, height: info.height, onProgress, signal });
     } catch (e) {
       try { fs.unlinkSync(out); } catch (_) {}
       throw e;

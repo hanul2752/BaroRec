@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld('baro', {
     onChange: on('settings'),
   },
   sources: () => ipcRenderer.invoke('sources:list'),
+  region: {
+    select: (displayId) => ipcRenderer.invoke('region:select', displayId),
+    primaryDisplay: () => ipcRenderer.invoke('displays:primary'),
+    onInit: on('region:init'),
+    done: (rect) => ipcRenderer.send('region:done', rect),
+  },
   rec: {
     start: (sourceId) => ipcRenderer.invoke('rec:start', sourceId),
     stop: () => ipcRenderer.invoke('rec:stop'),
@@ -77,6 +83,8 @@ contextBridge.exposeInMainWorld('baro', {
     onInteractive: on('overlay:interactive'),
     onCommand: on('overlay:command'),
     onClear: on('overlay:clear'),
+    onRegion: on('overlay:region'),
+    region: () => ipcRenderer.invoke('overlay:region'),
     ctrl: (down) => ipcRenderer.send('overlay:ctrl', down),
   },
 });

@@ -15,18 +15,71 @@
   let secure = false;
   let sampleTimer = 0;
   let stopping = false;
+  let cropped = null;
 
   const VIDEO_TYPES = ['video/webm;codecs=h264', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const AV_TYPES = ['video/webm;codecs=h264,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
 
-  function maxSize(resolution) {
+  /**
+   * 영역 녹화: 화면 프레임에서 고른 영역만 잘라 새 영상 트랙으로 만든다.
+   * crop은 화면 기준 DIP 좌표이고, 실제 프레임 크기에 맞춰 비율로 바꾼다.
+   */
+  function cropTrack(track, crop, fps) {
+    const even = (v) => Math.max(0, Math.floor(v / 2) * 2);
+    const rectFor = (fw, fh) => {
+      const sx = fw / crop.displayW;
+      const sy = fh / crop.displayH;
+      const x = even(crop.x * sx);
+      const y = even(crop.y * sy);
+      return { x, y, width: Math.max(2, even(Math.min(crop.w * sx, fw - x))), height: Math.max(2, even(Math.min(crop.h * sy, fh - y))) };
+    };
+    if (typeof MediaStreamTrackProcessor === 'function' && typeof MediaStreamTrackGenerator === 'function') {
+      const processor = new MediaStreamTrackProcessor({ track });
+      const generator = new MediaStreamTrackGenerator({ kind: 'video' });
+      processor.readable.pipeThrough(new TransformStream({
+        transform(frame, controller) {
+          try {
+            const r = rectFor(frame.displayWidth, frame.displayHeight);
+            const out = new VideoFrame(frame, { visibleRect: r, displayWidth: r.width, displayHeight: r.height });
+            controller.enqueue(out);
+          } catch (_) {
+            // 프레임 하나를 못 자르면 건너뛴다.
+          } finally {
+            frame.close();
+          }
+        },
+      })).pipeTo(generator.writable).catch(() => {});
+      return { track: generator, stop: () => generator.stop() };
+    }
+    // 대체 경로: 캔버스에 잘라 그려서 녹화
+    const src = document.createElement('video');
+    src.muted = true;
+    src.srcObject = new MediaStream([track]);
+    src.play().catch(() => {});
+    const s = track.getSettings();
+    const r0 = rectFor(s.width || crop.displayW, s.height || crop.displayH);
+    const canvas = document.createElement('canvas');
+    canvas.width = r0.width;
+    canvas.height = r0.height;
+    const g = canvas.getContext('2d');
+    const timer = setInterval(() => {
+      if (src.readyState < 2) return;
+      const r = rectFor(src.videoWidth, src.videoHeight);
+      g.drawImage(src, r.x, r.y, r.width, r.height, 0, 0, canvas.width, canvas.height);
+    }, 1000 / fps);
+    const out = canvas.captureStream(fps).getVideoTracks()[0];
+    return { track: out, stop: () => { clearInterval(timer); out.stop(); src.srcObject = null; } };
+  }
+
+  function maxSize(resolution, crop) {
+    if (crop) return { w: 7680, h: 4320 }; // 영역 녹화는 원래 해상도로 잘라낸다
     if (resolution === 1080) return { w: 1920, h: 1080 };
     if (resolution === 720) return { w: 1280, h: 720 };
     return { w: 3840, h: 2160 };
   }
 
   async function captureScreen(opts, withAudio) {
-    const { w, h } = maxSize(opts.resolution);
+    const { w, h } = maxSize(opts.resolution, opts.crop);
     const video = {
       mandatory: {
         chromeMediaSource: 'desktop',
@@ -79,7 +132,12 @@
       videoTrack.addEventListener('ended', () => {
         if (!stopping) api.ended();
       });
-      const tracks = [videoTrack];
+      let recordTrack = videoTrack;
+      if (opts.crop) {
+        cropped = cropTrack(videoTrack, opts.crop, opts.fps);
+        recordTrack = cropped.track;
+      }
+      const tracks = [recordTrack];
       const audioInputs = [];
       if (systemAudio) audioInputs.push(new MediaStream(screenStream.getAudioTracks()));
       if (micStream) audioInputs.push(micStream);
@@ -94,9 +152,16 @@
       mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
 
       const settings = videoTrack.getSettings();
-      const pixels = (settings.width || 1920) * (settings.height || 1080);
+      let pixels = (settings.width || 1920) * (settings.height || 1080);
+      if (opts.crop) pixels = Math.max(320 * 240, pixels * ((opts.crop.w * opts.crop.h) / (opts.crop.displayW * opts.crop.displayH)));
       const bps = Math.max(4e6, Math.min(24e6, pixels * opts.fps * 0.12));
-      recorder = new MediaRecorder(mixed, { mimeType, videoBitsPerSecond: Math.round(bps), audioBitsPerSecond: 160000 });
+      // 키프레임을 2초마다 넣어 탐색·편집이 잘 되게 한다 (지원하는 경우).
+      recorder = new MediaRecorder(mixed, {
+        mimeType,
+        videoBitsPerSecond: Math.round(bps),
+        audioBitsPerSecond: 160000,
+        videoKeyFrameIntervalDuration: 2000,
+      });
       recorder.ondataavailable = (e) => {
         if (!e.data || e.data.size === 0) return;
         const blob = e.data;
@@ -111,7 +176,7 @@
         if (!stopping) api.failed((e.error && e.error.message) || 'recorder error');
       };
 
-      video.srcObject = new MediaStream([videoTrack]);
+      video.srcObject = new MediaStream([recordTrack]);
       await video.play().catch(() => {});
       recorder.start(1000);
       sampleTimer = setInterval(checkBlack, 2500);
@@ -124,6 +189,8 @@
   function cleanup() {
     clearInterval(sampleTimer);
     sampleTimer = 0;
+    if (cropped) cropped.stop();
+    cropped = null;
     for (const s of streams) s.getTracks().forEach((t) => t.stop());
     streams = [];
     if (audioCtx) audioCtx.close().catch(() => {});

@@ -15,7 +15,15 @@ const DEFAULTS = {
   showPanel: true,
   autoUpdate: true,
   saveDir: '', // 비어 있으면 동영상/BaroRec
-  lastSourceId: '',
+  lastSourceId: '', // 전체 화면 모드에서 고른 화면
+  lastWindowId: '', // 프로그램 모드에서 고른 창
+  captureMode: 'screen', // screen | region | window
+  // 영역 지정: 화면(display) id와 그 화면 안의 위치·크기 (DIP)
+  regionDisplay: '',
+  regionX: 0,
+  regionY: 0,
+  regionW: 0,
+  regionH: 0,
   drawTool: 'pen', // pen | highlighter | line | arrow | rect | ellipse
   drawColor: '#FF3B5C',
   drawWidth: 4,
@@ -46,6 +54,8 @@ class Settings {
     if (!TIME_LIMIT_CHOICES.includes(v.timeLimitMinutes)) v.timeLimitMinutes = 0;
     if (![2, 4, 8].includes(v.drawWidth)) v.drawWidth = 4;
     if (!['pen', 'highlighter', 'line', 'arrow', 'rect', 'ellipse'].includes(v.drawTool)) v.drawTool = 'pen';
+    if (!['screen', 'region', 'window'].includes(v.captureMode)) v.captureMode = 'screen';
+    for (const k of ['regionX', 'regionY', 'regionW', 'regionH']) v[k] = Math.max(0, Math.round(Number(v[k]) || 0));
   }
 
   get() {
