@@ -502,8 +502,9 @@ class MainActivity : Activity() {
             toast(getString(R.string.compress_busy))
             return
         }
-        val targets = intArrayOf(720, 480)
-        val labels = arrayOf(getString(R.string.compress_720), getString(R.string.compress_480))
+        // 0 = 해상도 그대로(화질 유지)
+        val targets = intArrayOf(0, 1080)
+        val labels = arrayOf(getString(R.string.compress_keep), getString(R.string.compress_1080))
         AlertDialog.Builder(this)
             .setTitle(R.string.compress_title)
             .setItems(labels) { _, which -> compress(video, targets[which]) }

@@ -333,7 +333,7 @@
   async function compress(v) {
     const body = document.createElement('div');
     const pick = new Promise((resolve) => {
-      for (const [target, label, desc] of [['keep', '화질 유지', '해상도는 그대로 두고, 화질 변화가 거의 없게 용량만 줄입니다.'], ['720', '720p', '화면 크기를 720p로 줄입니다. 화질은 최대한 지킵니다.']]) {
+      for (const [target, label, desc] of [['keep', '화질 유지', '해상도는 그대로 두고, 화질 변화가 거의 없게 용량만 줄입니다.'], ['1080', '1080p', '화면 크기를 1080p로 줄입니다(이미 1080p 이하면 크기는 그대로). 화질은 최대한 지킵니다.']]) {
         const b = document.createElement('button');
         b.className = 'choice';
         b.innerHTML = `${icon('compress')}<div><b>${label}</b><span>${desc}</span></div>`;
@@ -584,7 +584,7 @@
     helpItem('layers', '제어 패널', '녹화 중 화면 위쪽에 패널이 떠서 일시정지·캡처·그리기 도구·종료를 할 수 있습니다. 패널은 녹화 영상에 찍히지 않습니다.'),
     helpItem('pen', '화면에 그리기와 도형', 'Ctrl을 누른 채 오른쪽 마우스로 끌면 그립니다. 패널에서 펜·형광펜·직선·화살표·사각형·원과 색, 굵기를 고르세요. Shift를 함께 누르면 정사각형·정원·45도 직선이 됩니다. Ctrl을 누르고 있는 동안에는 다른 프로그램을 클릭할 수 없습니다.'),
     helpItem('speaker', '소리', '시스템 소리(PC에서 나는 소리)와 마이크를 함께 녹음할 수 있습니다. 설정에서 켜고 끄세요.'),
-    helpItem('cut', '자르기 · GIF · 용량 줄이기', '내 영상에서 가위 버튼으로 앞뒤를 자르고, 10초 이하 구간은 GIF로 저장할 수 있습니다. 용량 줄이기는 화질 유지 또는 720p 사본을 만듭니다.'),
+    helpItem('cut', '자르기 · GIF · 용량 줄이기', '내 영상에서 가위 버튼으로 앞뒤를 자르고, 10초 이하 구간은 GIF로 저장할 수 있습니다. 용량 줄이기는 화질 유지 또는 1080p 사본을 만듭니다.'),
     helpItem('folder', '저장 위치', `영상은 ${settings.saveDir || info.videoDir}, 캡처와 GIF는 ${info.pictureDir}에 저장됩니다.`),
   ].join('');
   $('#help-trouble').innerHTML = [

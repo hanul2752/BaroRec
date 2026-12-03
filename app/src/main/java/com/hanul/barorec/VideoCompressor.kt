@@ -33,7 +33,7 @@ import java.nio.FloatBuffer
 class VideoCompressor(
     private val context: Context,
     private val source: Uri,
-    /** 짧은 변 기준 목표 해상도 (예: 720, 480) */
+    /** 짧은 변 기준 목표 해상도 (예: 1080). 0이면 해상도를 그대로 둔다(화질 유지). */
     private val targetShortEdge: Int,
     private val output: FileDescriptor,
     private val onProgress: (Int) -> Unit,
@@ -42,17 +42,23 @@ class VideoCompressor(
     companion object {
         private const val TIMEOUT_US = 10_000L
 
-        /** 원본 크기에서 짧은 변을 [target] 이하로 줄이고 16의 배수로 맞춘 크기. */
+        /** 원본 크기에서 짧은 변을 [target] 이하로 줄이고 16의 배수로 맞춘 크기. target 0은 그대로. */
         fun outputSize(width: Int, height: Int, target: Int): Pair<Int, Int> {
             val shortEdge = minOf(width, height)
-            val scale = if (shortEdge > target) target.toFloat() / shortEdge else 1f
+            val scale = if (target > 0 && shortEdge > target) target.toFloat() / shortEdge else 1f
             fun align(v: Float) = maxOf(16, (v.toInt() / 16) * 16)
             return align(width * scale) to align(height * scale)
         }
 
-        /** 해상도·프레임률에 맞춘 비트레이트 (화면 녹화는 움직임이 적어 낮게 잡는다). */
-        fun bitrateFor(width: Int, height: Int, fps: Int): Int =
-            (width.toLong() * height * fps * 0.07).toLong().coerceIn(600_000L, 6_000_000L).toInt()
+        /**
+         * 화질 우선 비트레이트. 다만 원본 비트레이트([sourceBps])의 70%를 넘지 않게 해서
+         * 용량이 실제로 줄어들게 한다.
+         */
+        fun bitrateFor(width: Int, height: Int, fps: Int, sourceBps: Long = 0L): Int {
+            var bps = (width.toLong() * height * fps * 0.10).toLong().coerceIn(2_000_000L, 16_000_000L)
+            if (sourceBps > 0) bps = minOf(bps, (sourceBps * 0.7).toLong()).coerceAtLeast(1_000_000L)
+            return bps.toInt()
+        }
     }
 
     /** 성공하면 true. 취소되거나 실패하면 false. */
@@ -88,9 +94,10 @@ class VideoCompressor(
             if (inFormat.containsKey(MediaFormat.KEY_ROTATION)) inFormat.removeKey(MediaFormat.KEY_ROTATION)
 
             val (outW, outH) = outputSize(srcW, srcH, targetShortEdge)
+            val sourceBps = if (durationUs > 0) pfd.statSize * 8L * 1_000_000L / durationUs else 0L
             val outFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, outW, outH).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, bitrateFor(outW, outH, fps))
+                setInteger(MediaFormat.KEY_BIT_RATE, bitrateFor(outW, outH, fps, sourceBps))
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             }

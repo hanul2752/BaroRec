@@ -111,10 +111,10 @@ function scaledSize(width, height, target) {
   return [even(width), even(height)];
 }
 
-/** 용량 줄이기 품질. keep: 해상도 그대로, 화질 변화가 거의 없게 / 720: 720p로 줄이되 화질 우선 */
+/** 용량 줄이기 품질. keep: 해상도 그대로, 화질 변화가 거의 없게 / 1080: 1080p로 줄이되 화질 우선 */
 const COMPRESS_PRESETS = {
   keep: { target: 0, crf: 20 },
-  720: { target: 720, crf: 22 },
+  1080: { target: 1080, crf: 21 },
 };
 
 async function compress(input, output, preset, { duration, onProgress, signal, width, height }) {

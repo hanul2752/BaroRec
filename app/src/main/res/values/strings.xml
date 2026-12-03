@@ -52,8 +52,8 @@
     <string name="sheet_share">공유</string>
     <string name="sheet_compress">용량 줄이기</string>
     <string name="compress_title">용량 줄이기</string>
-    <string name="compress_720">720p · 보통 화질</string>
-    <string name="compress_480">480p · 작은 용량</string>
+    <string name="compress_keep">화질 유지 · 해상도 그대로</string>
+    <string name="compress_1080">1080p · 화질 우선</string>
     <string name="compress_progress">용량을 줄이는 중… %1$d%%</string>
     <string name="compress_done">용량을 줄인 사본을 저장했습니다 (%1$s → %2$s)</string>
     <string name="compress_failed">용량을 줄이지 못했습니다. 저장 공간을 확인하거나 다른 화질로 시도해 주세요.</string>
@@ -199,7 +199,7 @@
     <string name="help_draw_title">화면에 그리기</string>
     <string name="help_draw_body">녹화 중 플로팅 메뉴의 펜 버튼을 누르면 화면에 그릴 수 있고, 그린 내용도 함께 녹화됩니다. 위쪽 도구 막대에서 색을 바꾸고, 되돌리거나 모두 지울 수 있습니다. 체크 버튼을 누르면 그림이 지워지고 그리기가 끝납니다.</string>
     <string name="help_compress_title">용량 줄이기</string>
-    <string name="help_compress_body">내 영상에서 영상을 고르고 \'용량 줄이기\'를 누르면 720p 또는 480p로 다시 저장합니다. 원본은 그대로 두고 사본을 만듭니다.</string>
+    <string name="help_compress_body">내 영상에서 영상을 고르고 \'용량 줄이기\'를 누르면 화질 유지(해상도 그대로) 또는 1080p로 다시 저장합니다. 원본은 그대로 두고 사본을 만듭니다.</string>
     <string name="help_gif_title">GIF 만들기</string>
     <string name="help_gif_body">영상 자르기 화면에서 10초 이하 구간을 고르고 오른쪽 위 \'GIF\'를 누르면 움직이는 이미지로 저장합니다 (Pictures/BaroRec).</string>
     <string name="help_storage_title">저장 위치</string>
