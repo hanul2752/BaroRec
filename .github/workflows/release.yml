@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # 의존성 캐시: Maven Central 요청을 줄여 일시적 차단(429)을 피한다.
+          cache: gradle
 
       # GitHub 실행 환경에는 Android SDK가 미리 설치되어 있다 (ANDROID_HOME).
       - name: Gradle 실행 권한
