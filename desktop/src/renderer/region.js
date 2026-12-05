@@ -66,6 +66,27 @@
     bar.style.top = Math.max(8, by) + 'px';
   }
 
+  // 십자 포인터·안내선: 영역 안(이동)·손잡이·버튼 위에서는 기본 포인터를 쓴다.
+  const guides = ['gh', 'gv', 'cross', 'coord'].map($);
+  function moveGuides(e) {
+    const t = e.target;
+    const overUi = !drag && (t === box || (t.dataset && t.dataset.h) || (t.closest && t.closest('#bar')));
+    const show = !overUi;
+    for (const g of guides) g.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    const x = Math.round(e.clientX);
+    const y = Math.round(e.clientY);
+    $('gh').style.top = y + 'px';
+    $('gv').style.left = x + 'px';
+    $('cross').style.transform = `translate(${x - 22}px, ${y - 22}px)`;
+    const c = $('coord');
+    c.textContent = drag && drag.type === 'new' && sel ? `${sel.w} × ${sel.h}` : `${x}, ${y}`;
+    const cw = c.offsetWidth || 80;
+    c.style.left = (x + 18 + cw > W ? x - 18 - cw : x + 18) + 'px';
+    c.style.top = (y + 40 > H ? y - 34 : y + 18) + 'px';
+  }
+  document.addEventListener('pointerleave', () => guides.forEach((g) => (g.style.display = 'none')));
+
   window.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('#bar')) return;
     const handle = e.target.dataset && e.target.dataset.h;
@@ -98,6 +119,8 @@
     render();
   });
   window.addEventListener('pointerup', () => (drag = null));
+  // 영역을 갱신한 다음에 포인터·크기 표시를 그린다 (등록 순서대로 불린다)
+  window.addEventListener('pointermove', moveGuides);
 
   const confirm = () => sel && api.done(sel);
   const cancel = () => api.done(null);
