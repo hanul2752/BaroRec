@@ -52,7 +52,6 @@ class RecorderService : Service() {
         const val ACTION_START = "com.hanul.barorec.action.START"
         const val ACTION_TOGGLE_PAUSE = "com.hanul.barorec.action.TOGGLE_PAUSE"
         const val ACTION_STOP = "com.hanul.barorec.action.STOP"
-        const val ACTION_CAPTURE = "com.hanul.barorec.action.CAPTURE"
         const val ACTION_CANCEL = "com.hanul.barorec.action.CANCEL"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_DATA = "data"
@@ -96,7 +95,6 @@ class RecorderService : Service() {
     private var codec: CodecRecorder? = null
     private var recorderStarted = false
     private var finishing = false
-    private var capturing = false
     private var landscapeAtStart = false
     private var firstContentLandscape: Boolean? = null
 
@@ -133,7 +131,6 @@ class RecorderService : Service() {
             ACTION_START -> handleStart(intent)
             ACTION_TOGGLE_PAUSE -> togglePause()
             ACTION_STOP -> stopRecording(null)
-            ACTION_CAPTURE -> capture()
             ACTION_CANCEL -> cancel()
             else -> if (!RecorderState.isActive) stopSelf()
         }
@@ -793,90 +790,6 @@ class RecorderService : Service() {
 
     // endregion
 
-    // region capture
-
-    /** 녹화 중인 화면을 PNG로 저장한다. 플로팅 메뉴는 잠시 숨긴다. */
-    fun capture() {
-        if (capturing || sampling || !RecorderState.isCapturing || virtualDisplay == null) return
-        capturing = true
-        overlay?.setHidden(true)
-        main.postDelayed({ grabFrame() }, 180)
-    }
-
-    private fun grabFrame() {
-        val vd = virtualDisplay
-        if (vd == null) {
-            endCapture(null)
-            return
-        }
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        var done = false
-
-        fun restore() {
-            encoderSurface()?.let { sf -> runCatching { vd.surface = sf } }
-            runCatching { reader.close() }
-        }
-
-        val timeout = Runnable {
-            if (done) return@Runnable
-            done = true
-            restore()
-            endCapture(null)
-        }
-
-        reader.setOnImageAvailableListener({ r ->
-            if (done) return@setOnImageAvailableListener
-            val image = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
-            done = true
-            main.removeCallbacks(timeout)
-            val bitmap = runCatching { toBitmap(image) }.getOrNull()
-            runCatching { image.close() }
-            restore()
-            endCapture(bitmap)
-        }, main)
-
-        try {
-            vd.surface = reader.surface
-        } catch (e: Exception) {
-            done = true
-            restore()
-            endCapture(null)
-            return
-        }
-        main.postDelayed(timeout, 1500)
-    }
-
-    private fun endCapture(bitmap: Bitmap?) {
-        overlay?.setHidden(false)
-        if (bitmap == null) {
-            capturing = false
-            toast(getString(R.string.err_capture))
-            return
-        }
-        worker.execute {
-            val uri = Storage.saveImage(this, bitmap)
-            bitmap.recycle()
-            main.post {
-                capturing = false
-                toast(getString(if (uri != null) R.string.msg_capture_saved else R.string.err_capture))
-            }
-        }
-    }
-
-    private fun toBitmap(image: Image): Bitmap {
-        val plane = image.planes[0]
-        val pixelStride = plane.pixelStride
-        val rowPadding = plane.rowStride - pixelStride * image.width
-        val padded = Bitmap.createBitmap(image.width + rowPadding / pixelStride, image.height, Bitmap.Config.ARGB_8888)
-        padded.copyPixelsFromBuffer(plane.buffer)
-        if (rowPadding == 0) return padded
-        val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-        padded.recycle()
-        return cropped
-    }
-
-    // endregion
-
     // region secure content notice
 
     /**
@@ -886,7 +799,7 @@ class RecorderService : Service() {
     private val secureCheck = object : Runnable {
         override fun run() {
             if (RecorderState.phase != Phase.RECORDING || finishing) return
-            if (!capturing && !sampling) sampleFrame()
+            if (!sampling) sampleFrame()
             main.postDelayed(this, SECURE_CHECK_INTERVAL_MS)
         }
     }
@@ -999,13 +912,11 @@ class RecorderService : Service() {
                 .setUsesChronometer(true)
                 .setWhen(System.currentTimeMillis() - RecorderState.elapsedMs())
                 .addAction(action(ACTION_TOGGLE_PAUSE, R.string.action_pause, R.drawable.ic_pause))
-                .addAction(action(ACTION_CAPTURE, R.string.action_capture, R.drawable.ic_camera))
                 .addAction(action(ACTION_STOP, R.string.action_stop, R.drawable.ic_stop))
             Phase.PAUSED -> builder
                 .setContentTitle(getString(R.string.notif_paused) + " · " + Formats.clock(RecorderState.elapsedMs()))
                 .setContentText(detail)
                 .addAction(action(ACTION_TOGGLE_PAUSE, R.string.action_resume, R.drawable.ic_play))
-                .addAction(action(ACTION_CAPTURE, R.string.action_capture, R.drawable.ic_camera))
                 .addAction(action(ACTION_STOP, R.string.action_stop, R.drawable.ic_stop))
             Phase.SAVING -> builder.setContentTitle(getString(R.string.notif_saving))
             else -> builder.setContentTitle(getString(R.string.notif_preparing))

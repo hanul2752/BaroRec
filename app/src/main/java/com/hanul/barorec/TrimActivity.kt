@@ -98,6 +98,7 @@ class TrimActivity : Activity() {
         findViewById<View>(R.id.preview_frame).setOnClickListener { togglePlay() }
         findViewById<View>(R.id.save_copy).setOnClickListener { save(overwrite = false) }
         findViewById<View>(R.id.save_gif).setOnClickListener { saveGif() }
+        findViewById<View>(R.id.save_scene).setOnClickListener { saveScene() }
         findViewById<View>(R.id.overwrite).apply {
             alpha = if (owned) 1f else 0.5f
             setOnClickListener { confirmOverwrite() }
@@ -275,6 +276,32 @@ class TrimActivity : Activity() {
                 } else {
                     toast(getString(R.string.trim_failed))
                 }
+            }
+        }
+    }
+
+    /** 지금 미리보기에 보이는 장면을 원래 화질의 사진(PNG)으로 저장한다. */
+    private fun saveScene() {
+        if (durationMs <= 0) return
+        if (video.isPlaying) video.pause()
+        updatePlayIcon()
+        val positionMs = video.currentPosition.toLong().coerceIn(0L, durationMs)
+        val app = applicationContext
+        val source = uri
+        executor.execute {
+            val retriever = MediaMetadataRetriever()
+            val saved = try {
+                retriever.setDataSource(app, source)
+                val frame = retriever.getFrameAtTime(positionMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST)
+                frame?.let { bmp -> Storage.saveImage(app, bmp).also { bmp.recycle() } }
+            } catch (e: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+            main.post {
+                if (destroyed) return@post
+                toast(if (saved != null) getString(R.string.scene_saved, Formats.precise(positionMs)) else getString(R.string.scene_failed))
             }
         }
     }

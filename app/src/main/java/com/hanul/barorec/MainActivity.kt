@@ -206,9 +206,6 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btn_pause).setOnClickListener {
             RecorderService.command(this, RecorderService.ACTION_TOGGLE_PAUSE)
         }
-        findViewById<View>(R.id.btn_capture).setOnClickListener {
-            RecorderService.command(this, RecorderService.ACTION_CAPTURE)
-        }
         chipQuality.setOnClickListener { selectTab(TAB_SETTINGS) }
         // 소리 칩: 마이크 → 내부 소리 → 마이크+내부 → 소리 없음 순서로 바꾼다.
         chipMic.setOnClickListener {

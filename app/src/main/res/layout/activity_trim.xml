@@ -34,6 +34,16 @@
                 android:text="@string/trim_title" />
 
             <TextView
+                android:id="@+id/save_scene"
+                style="@style/Button.Small"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_chip"
+                android:drawableStart="@drawable/ic_camera_small"
+                android:drawablePadding="6dp"
+                android:drawableTint="@color/text"
+                android:text="@string/scene_button" />
+
+            <TextView
                 android:id="@+id/save_gif"
                 style="@style/Button.Small"
                 android:background="@drawable/bg_chip"
