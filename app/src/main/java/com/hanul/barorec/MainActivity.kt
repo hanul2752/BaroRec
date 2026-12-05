@@ -656,6 +656,10 @@ class MainActivity : Activity() {
             settings.keepOnRotate = !settings.keepOnRotate
             renderSettings()
         }
+        findViewById<View>(R.id.row_hide_menu).setOnClickListener {
+            settings.hideMenuWhileRecording = !settings.hideMenuWhileRecording
+            renderSettings()
+        }
         findViewById<View>(R.id.row_screen_off).setOnClickListener {
             settings.pauseOnScreenOff = !settings.pauseOnScreenOff
             renderSettings()
@@ -693,6 +697,7 @@ class MainActivity : Activity() {
         })
         findViewById<Switch>(R.id.switch_countdown).isChecked = settings.countdown
         findViewById<Switch>(R.id.switch_screen_off).isChecked = settings.pauseOnScreenOff
+        findViewById<Switch>(R.id.switch_hide_menu).isChecked = settings.hideMenuWhileRecording
         findViewById<Switch>(R.id.switch_rotate).isChecked = settings.keepOnRotate
         val limit = settings.timeLimitMinutes
         findViewById<TextView>(R.id.value_time_limit).text =

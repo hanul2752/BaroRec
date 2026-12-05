@@ -225,7 +225,10 @@ class RecorderService : Service() {
         }
 
         if (Settings.canDrawOverlays(this)) {
-            overlay = runCatching { FloatingControls(this).also { it.show() } }.getOrNull()
+            // 메뉴 숨기기: 카운트다운만 쓰고 메뉴 창은 띄우지 않는다. 알림이 꺼져 있으면 멈출 방법이 없으니 띄운다.
+            val notificationsOn = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            val hideMenu = settings.hideMenuWhileRecording && notificationsOn
+            overlay = runCatching { FloatingControls(this).also { if (!hideMenu) it.show() } }.getOrNull()
         }
 
         if (settings.countdown) startCountdown() else beginRecording()

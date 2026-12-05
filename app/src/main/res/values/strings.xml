@@ -84,6 +84,8 @@
     <string name="settings_time_limit_caption">정한 시간이 지나면 자동으로 저장합니다.</string>
     <string name="settings_time_limit_value">%1$d분이 지나면 자동으로 저장</string>
     <string name="settings_time_limit_choice">%1$d분</string>
+    <string name="settings_hide_menu">녹화 중 메뉴 숨기기</string>
+    <string name="settings_hide_menu_caption">메뉴가 영상에 찍히지 않습니다. 일시정지·캡처·종료는 화면을 아래로 내려 알림에서.</string>
     <string name="settings_screen_off">화면 꺼지면 일시정지</string>
     <string name="settings_screen_off_caption">잠금을 해제하면 이어서 녹화합니다.</string>
     <string name="settings_facecam">페이스캠</string>
@@ -187,7 +189,7 @@
     <string name="help_record_title">녹화 시작과 종료</string>
     <string name="help_record_body">녹화 탭의 큰 버튼을 누르고 화면 공유를 승인하면 녹화가 시작됩니다. 다시 누르면 종료하고 갤러리에 저장합니다.</string>
     <string name="help_overlay_title">플로팅 메뉴</string>
-    <string name="help_overlay_body">권한을 허용하면 다른 앱 위에 메뉴가 떠서 일시정지, 캡처, 종료를 할 수 있습니다. 끌어서 옮기고, ─ 버튼으로 작게 접을 수 있습니다.</string>
+    <string name="help_overlay_body">권한을 허용하면 다른 앱 위에 메뉴가 떠서 일시정지, 캡처, 종료를 할 수 있습니다. 끌어서 옮기고, ─ 버튼으로 작게 접을 수 있습니다. 설정의 ‘녹화 중 메뉴 숨기기’를 켜면(기본) 메뉴가 뜨지 않아 영상에 찍히지 않고, 화면을 아래로 내려 알림에서 일시정지·캡처·종료합니다. 이때 펜(그리기)은 쓸 수 없습니다.</string>
     <string name="help_capture_title">화면 캡처</string>
     <string name="help_capture_body">녹화 중 카메라 버튼을 누르면 현재 화면을 PNG로 저장합니다. 캡처하는 순간에는 플로팅 메뉴가 잠시 숨겨집니다.</string>
     <string name="help_trim_title">영상 자르기</string>
