@@ -61,6 +61,11 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_PAUSE_SCREEN_OFF, true)
         set(value) = prefs.edit().putBoolean(KEY_PAUSE_SCREEN_OFF, value).apply()
 
+    /** 녹화 중 플로팅 메뉴를 띄우지 않는다(영상에 찍히지 않음). 조작은 알림창에서. */
+    var hideMenuWhileRecording: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_MENU, true)
+        set(value) = prefs.edit().putBoolean(KEY_HIDE_MENU, value).apply()
+
     var askedNotification: Boolean
         get() = prefs.getBoolean(KEY_ASKED_NOTIFICATION, false)
         set(value) = prefs.edit().putBoolean(KEY_ASKED_NOTIFICATION, value).apply()
@@ -93,6 +98,7 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         private const val KEY_FACECAM_Y = "facecam_y"
         private const val KEY_COUNTDOWN = "countdown"
         private const val KEY_ASKED_NOTIFICATION = "asked_notification"
+        private const val KEY_HIDE_MENU = "hide_menu_while_recording"
         private const val KEY_OVERLAY_X = "overlay_x"
         private const val KEY_OVERLAY_Y = "overlay_y"
         private const val KEY_OVERLAY_COLLAPSED = "overlay_collapsed"

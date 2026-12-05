@@ -83,6 +83,8 @@
     <string name="settings_time_limit_caption">정한 시간이 지나면 자동으로 저장합니다.</string>
     <string name="settings_time_limit_value">%1$d분이 지나면 자동으로 저장</string>
     <string name="settings_time_limit_choice">%1$d분</string>
+    <string name="settings_hide_menu">녹화 중 메뉴 숨기기</string>
+    <string name="settings_hide_menu_caption">메뉴가 영상에 찍히지 않습니다. 일시정지·종료는 화면을 아래로 내려 알림에서.</string>
     <string name="settings_screen_off">화면 꺼지면 일시정지</string>
     <string name="settings_screen_off_caption">잠금을 해제하면 이어서 녹화합니다.</string>
     <string name="settings_facecam">페이스캠</string>

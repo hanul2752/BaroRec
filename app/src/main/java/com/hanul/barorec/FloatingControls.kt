@@ -32,7 +32,7 @@ import kotlin.math.hypot
 
 /**
  * 다른 앱 위에 떠 있는 녹화 제어 메뉴.
- * 펼친 상태: [이동 · ●시간 | 일시정지 · 캡처 · 종료 · 접기], 접은 상태: 작은 원형 버튼.
+ * 펼친 상태: [이동 · ●시간 | 일시정지 · 그리기 · 종료 · 접기], 접은 상태: 작은 원형 버튼.
  */
 class FloatingControls(private val service: RecorderService) {
 
