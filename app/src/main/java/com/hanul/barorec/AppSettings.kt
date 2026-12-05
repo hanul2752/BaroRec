@@ -66,6 +66,11 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_HIDE_MENU, true)
         set(value) = prefs.edit().putBoolean(KEY_HIDE_MENU, value).apply()
 
+    /** 녹화 중 화면을 두 번 빠르게 누르면 캡처한다. */
+    var doubleTapCapture: Boolean
+        get() = prefs.getBoolean(KEY_DOUBLE_TAP, true)
+        set(value) = prefs.edit().putBoolean(KEY_DOUBLE_TAP, value).apply()
+
     var askedNotification: Boolean
         get() = prefs.getBoolean(KEY_ASKED_NOTIFICATION, false)
         set(value) = prefs.edit().putBoolean(KEY_ASKED_NOTIFICATION, value).apply()
@@ -99,6 +104,7 @@ class AppSettings private constructor(private val prefs: SharedPreferences) {
         private const val KEY_COUNTDOWN = "countdown"
         private const val KEY_ASKED_NOTIFICATION = "asked_notification"
         private const val KEY_HIDE_MENU = "hide_menu_while_recording"
+        private const val KEY_DOUBLE_TAP = "double_tap_capture"
         private const val KEY_OVERLAY_X = "overlay_x"
         private const val KEY_OVERLAY_Y = "overlay_y"
         private const val KEY_OVERLAY_COLLAPSED = "overlay_collapsed"

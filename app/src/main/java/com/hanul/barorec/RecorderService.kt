@@ -82,6 +82,7 @@ class RecorderService : Service() {
     private var output: ParcelFileDescriptor? = null
     private var outputUri: Uri? = null
     private var overlay: FloatingControls? = null
+    private var tapWatcher: DoubleTapWatcher? = null
     private var faceCam: FaceCam? = null
     private var drawing: DrawingOverlay? = null
     private var withFaceCam = false
@@ -401,6 +402,10 @@ class RecorderService : Service() {
         if (timeLimitMs > 0) main.postDelayed(limitCheck, 1_000L)
         autoPaused = false
         if (settings.pauseOnScreenOff) registerScreenReceiver()
+        if (settings.doubleTapCapture && Settings.canDrawOverlays(this) && tapWatcher == null) {
+            // 그리는 중에는 펜 입력이 두 번 누름으로 잡히지 않게 무시한다.
+            tapWatcher = DoubleTapWatcher(this) { if (drawing == null) capture() }.also { it.show() }
+        }
         if (withFaceCam) faceCam = runCatching { FaceCam(this).also { it.show() } }.getOrNull()
         overlay?.refresh()
         updateNotification()
@@ -559,6 +564,8 @@ class RecorderService : Service() {
         RecorderState.update(Phase.SAVING)
         drawing?.dismiss()
         drawing = null
+        tapWatcher?.dismiss()
+        tapWatcher = null
         overlay?.dismiss()
         overlay = null
         faceCam?.dismiss()
@@ -617,6 +624,8 @@ class RecorderService : Service() {
         unregisterScreenReceiver()
         drawing?.dismiss()
         drawing = null
+        tapWatcher?.dismiss()
+        tapWatcher = null
         overlay?.dismiss()
         overlay = null
         faceCam?.dismiss()
