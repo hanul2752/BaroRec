@@ -75,8 +75,9 @@ jobs:
           test -f "$EXE" || { echo "::error::설치 파일이 없습니다: $EXE"; ls dist; exit 1; }
           gh release create "desktop-v$V" "$EXE" --title "바로녹화 PC v$V" --notes-file RELEASE_NOTES.md --target "$GITHUB_SHA" --latest=false
 
+      # 설치 파일이 커서(약 130MB) 직접 실행할 때만 남긴다. push 빌드는 확인만 한다.
       - uses: actions/upload-artifact@v4
-        if: steps.ver.outputs.mode != 'release'
+        if: steps.ver.outputs.mode != 'release' && github.event_name == 'workflow_dispatch'
         with:
           name: BaroRec-Setup
           path: desktop/dist/*.exe
