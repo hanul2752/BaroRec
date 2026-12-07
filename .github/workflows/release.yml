@@ -98,3 +98,4 @@ jobs:
         with:
           name: BaroRec-release
           path: app/build/outputs/apk/release/*.apk
+          retention-days: 1

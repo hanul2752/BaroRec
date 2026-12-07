@@ -80,3 +80,4 @@ jobs:
         with:
           name: BaroRec-Setup
           path: desktop/dist/*.exe
+          retention-days: 1
